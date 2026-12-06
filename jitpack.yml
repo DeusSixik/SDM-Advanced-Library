@@ -1,5 +1,2 @@
-before_install:
-  - sdk install java 25.0.5.1+2-tem
-  - sdk use java 25.0.5.1+2-tem
 install:
-  - bash gradlew --no-daemon "-PjitpackGroup=$GROUP.$ARTIFACT" "-PjitpackVersion=$VERSION" publishToMavenLocal
+  - bash gradle/jitpack-install.sh

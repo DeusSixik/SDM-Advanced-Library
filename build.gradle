@@ -67,7 +67,8 @@ def sharedProjects = sharedNames.collect { project(":${it}:${mc}") }
 sharedProjects.each { shared ->
     evaluationDependsOn(shared.path)
     dependencies {
-        compileOnly project(path: shared.path, configuration: 'sharedElements')
+        // Loader builds compile the selected shared sources directly.
+        if (!isLoader) compileOnly project(path: shared.path, configuration: 'sharedElements')
         api project(path: shared.path, configuration: 'sharedDependencies')
     }
     tasks.named('check') { dependsOn shared.tasks.named('test') }
