@@ -42,9 +42,5 @@ tasks.named('compileJava', JavaCompile) {
 tasks.named('jar', Jar) {
     manifest.attributes('MixinConfigs': "${mod_id}.core.mixins.json,${mod_id}.impl.mixins.json")
 }
-tasks.register('buildAndCollect', Copy) {
-    group = 'build'
-    dependsOn tasks.named('build')
-    from tasks.named('reobfJar'), tasks.named('sourcesJar')
-    into rootProject.layout.buildDirectory.dir("libs/${mod_version}")
-}
+registerPublishedArtifacts("sdmal-neoforge-${stonecutter.current.version}",
+    tasks.named('reobfJar'), tasks.named('sourcesJar'))

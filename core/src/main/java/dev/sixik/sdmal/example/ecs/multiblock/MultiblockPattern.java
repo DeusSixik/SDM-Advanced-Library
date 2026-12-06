@@ -34,12 +34,13 @@ final class MultiblockPattern {
     /**
      * Prevents construction of the fixed pattern utility.
      */
-    private MultiblockPattern() {}
+    private MultiblockPattern() {
+    }
 
     /**
      * Preflights every required position before reading block states; no absent chunk is loaded.
      *
-     * @param level server world, accessed only on its owner thread
+     * @param level  server world, accessed only on its owner thread
      * @param origin controller coordinate
      * @param cursor caller-owned scratch position, not retained
      * @return CHECKING when reads are allowed, otherwise the reason inspection must stop
@@ -79,7 +80,7 @@ final class MultiblockPattern {
      * Maps a required-part index to its world position without allocating a BlockPos.
      *
      * @param origin controller coordinate
-     * @param index required-part ordinal in [0,9)
+     * @param index  required-part ordinal in [0,9)
      * @param target writable output cursor
      * @throws IndexOutOfBoundsException if index is not a required-part ordinal
      */

@@ -1,36 +1,34 @@
 package dev.sixik.sdmal.processor;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaFileObject;
+import javax.tools.ToolProvider;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import javax.tools.DiagnosticCollector;
-import javax.tools.JavaFileObject;
-import javax.tools.ToolProvider;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Compiles real consumer declarations without a Minecraft dependency.
  */
 class NetworkPacketProcessorTest {
     /**
-     * Temporary compilation directory.
-     */
-    @TempDir Path directory;
-
-    /**
      * Minimal runtime API namespace.
      */
     private static final String API = "dev.sixik.sdmal.api.network";
-
+    /**
+     * Temporary compilation directory.
+     */
+    @TempDir
+    Path directory;
     /**
      * Diagnostics from the most recent compiler run.
      */
@@ -89,21 +87,21 @@ class NetworkPacketProcessorTest {
      * Reports incompatible class declarations at build time.
      *
      * @param declaration invalid packet declaration
-     * @param expected required diagnostic fragment
+     * @param expected    required diagnostic fragment
      * @throws IOException if fixtures cannot be written
      */
     @ParameterizedTest
     @CsvSource(
             delimiter = '|',
             value = {
-                "public abstract class Bad implements Packet {}|concrete class or record",
-                "public interface Bad extends Packet {}|concrete class or record",
-                "public class Bad {}|must implement",
-                "class Bad implements Packet {}|must be public",
-                "public class Bad implements Packet { public Bad(int n) {} }|no-argument"
-                        + " constructor",
-                "public class Bad implements Packet { final int n=1; }|Final serialized",
-                "public class Bad<T> implements Packet {}|type parameters"
+                    "public abstract class Bad implements Packet {}|concrete class or record",
+                    "public interface Bad extends Packet {}|concrete class or record",
+                    "public class Bad {}|must implement",
+                    "class Bad implements Packet {}|must be public",
+                    "public class Bad implements Packet { public Bad(int n) {} }|no-argument"
+                            + " constructor",
+                    "public class Bad implements Packet { final int n=1; }|Final serialized",
+                    "public class Bad<T> implements Packet {}|type parameters"
             })
     void compile_invalidDeclaration_failsClearly(String declaration, String expected)
             throws IOException {
@@ -189,7 +187,7 @@ class NetworkPacketProcessorTest {
     }
 
     /**
-     * @param id packet path
+     * @param id          packet path
      * @param declaration source declaration @return complete source
      */
     private String packet(String id, String declaration) {
@@ -220,7 +218,7 @@ class NetworkPacketProcessorTest {
     /**
      * Writes a compilation unit.
      *
-     * @param name qualified name
+     * @param name     qualified name
      * @param contents source code
      * @throws IOException if fixtures cannot be written
      */
@@ -241,7 +239,7 @@ class NetworkPacketProcessorTest {
         diagnostics = new DiagnosticCollector<>();
         Files.createDirectories(directory.resolve("classes"));
         try (var manager = compiler.getStandardFileManager(diagnostics, null, null);
-                var paths = Files.walk(directory.resolve("src"))) {
+             var paths = Files.walk(directory.resolve("src"))) {
             var sources =
                     manager.getJavaFileObjectsFromPaths(
                             paths.filter(path -> path.toString().endsWith(".java"))

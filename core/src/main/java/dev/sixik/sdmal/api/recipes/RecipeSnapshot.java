@@ -67,6 +67,17 @@ public final class RecipeSnapshot {
     }
 
     /**
+     * Maintains the category/value relationship after grouping wildcard entries by token identity.
+     *
+     * @param type    shared category token
+     * @param entries entries proven to share that exact token
+     * @return immutable typed category lookup
+     */
+    private static RecipeLookup<?, ?> buildLookup(RecipeType<?, ?> type, Collection<RecipeEntry<?>> entries) {
+        return new RecipeLookup<>(type, entries);
+    }
+
+    /**
      * @return monotonic manager-local generation, initially zero
      */
     public long generation() {
@@ -121,16 +132,5 @@ public final class RecipeSnapshot {
         Objects.requireNonNull(input, "input");
         var lookup = lookup(type);
         return lookup == null ? null : lookup.first(input);
-    }
-
-    /**
-     * Maintains the category/value relationship after grouping wildcard entries by token identity.
-     *
-     * @param type    shared category token
-     * @param entries entries proven to share that exact token
-     * @return immutable typed category lookup
-     */
-    private static RecipeLookup<?, ?> buildLookup(RecipeType<?, ?> type, Collection<RecipeEntry<?>> entries) {
-        return new RecipeLookup<>(type, entries);
     }
 }

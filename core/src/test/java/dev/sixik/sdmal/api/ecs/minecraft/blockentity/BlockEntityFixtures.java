@@ -9,7 +9,8 @@ final class BlockEntityFixtures {
     /**
      * Prevents fixture utility construction.
      */
-    private BlockEntityFixtures() {}
+    private BlockEntityFixtures() {
+    }
 
     /**
      * Resolves the actual registered furnace type without constructing a new registry entry.

@@ -1,12 +1,7 @@
 package dev.sixik.sdmal.core.repository.sql;
 
 import com.google.gson.JsonParser;
-import dev.sixik.sdmal.api.repository.Repository;
-import dev.sixik.sdmal.api.repository.RepositoryDefinition;
-import dev.sixik.sdmal.api.repository.RepositoryException;
-import dev.sixik.sdmal.api.repository.RepositoryManager;
-import dev.sixik.sdmal.api.repository.PatchableRepository;
-
+import dev.sixik.sdmal.api.repository.*;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -58,6 +53,16 @@ public final class JdbcRepositoryManager implements RepositoryManager {
     }
 
     /**
+     * @param name backend-safe collection name
+     * @throws IllegalArgumentException for a blank or unsafe identifier
+     */
+    private static void validateName(String name) {
+        Objects.requireNonNull(name, "name");
+        if (!name.matches("[A-Za-z0-9_.-]{1,128}") || name.equals(".") || name.equals(".."))
+            throw new IllegalArgumentException("Invalid repository name: " + name);
+    }
+
+    /**
      * Opens a SQL repository and creates the shared table when needed.
      *
      * @param name       repository partition name
@@ -100,10 +105,10 @@ public final class JdbcRepositoryManager implements RepositoryManager {
     /**
      * Opens separate, transactional per-field tables without changing legacy payload_json rows.
      *
-     * @param name logical repository partition
+     * @param name       logical repository partition
      * @param definition JSON-object codec and identity mapping
-     * @param <K> key type
-     * @param <V> value type
+     * @param <K>        key type
+     * @param <V>        value type
      * @return conditional field repository
      */
     @Override
@@ -128,16 +133,6 @@ public final class JdbcRepositoryManager implements RepositoryManager {
      */
     private synchronized void requireOpen() {
         if (closed) throw new IllegalStateException("JDBC repository manager is closed");
-    }
-
-    /**
-     * @param name backend-safe collection name
-     * @throws IllegalArgumentException for a blank or unsafe identifier
-     */
-    private static void validateName(String name) {
-        Objects.requireNonNull(name, "name");
-        if (!name.matches("[A-Za-z0-9_.-]{1,128}") || name.equals(".") || name.equals(".."))
-            throw new IllegalArgumentException("Invalid repository name: " + name);
     }
 
     /**
@@ -183,6 +178,19 @@ public final class JdbcRepositoryManager implements RepositoryManager {
             this.manager = manager;
             this.name = name;
             this.definition = definition;
+        }
+
+        /**
+         * @param failure SQL error chain
+         * @return true for a constraint violation that may result from a concurrent insert
+         */
+        private static boolean isConstraintViolation(SQLException failure) {
+            for (SQLException current = failure;
+                 current != null;
+                 current = current.getNextException())
+                if (current.getSQLState() != null && current.getSQLState().startsWith("23"))
+                    return true;
+            return false;
         }
 
         /**
@@ -403,19 +411,6 @@ public final class JdbcRepositoryManager implements RepositoryManager {
         private void checkOpen() {
             manager.requireOpen();
             if (closed) throw new IllegalStateException("SQL repository is closed");
-        }
-
-        /**
-         * @param failure SQL error chain
-         * @return true for a constraint violation that may result from a concurrent insert
-         */
-        private static boolean isConstraintViolation(SQLException failure) {
-            for (SQLException current = failure;
-                 current != null;
-                 current = current.getNextException())
-                if (current.getSQLState() != null && current.getSQLState().startsWith("23"))
-                    return true;
-            return false;
         }
     }
 }

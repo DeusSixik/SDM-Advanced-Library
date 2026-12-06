@@ -18,6 +18,16 @@ import java.util.Objects;
 public interface FieldCodec<Value> {
 
     /**
+     * Creates a builder for ad-hoc codec declarations.
+     *
+     * @param <Value> field or callback value type
+     * @return new empty codec builder, never null
+     */
+    static <Value> Builder<Value> builder() {
+        return new Builder<>();
+    }
+
+    /**
      * Writes the field value into {@code nbt} under {@code key}.
      *
      * @param nbt   source or destination NBT compound, non-null
@@ -119,13 +129,120 @@ public interface FieldCodec<Value> {
     }
 
     /**
-     * Creates a builder for ad-hoc codec declarations.
-     *
-     * @param <Value> field or callback value type
-     * @return new empty codec builder, never null
+     * Writes a value into NBT.
      */
-    static <Value> Builder<Value> builder() {
-        return new Builder<>();
+    @FunctionalInterface
+    interface NbtWriter<Value> {
+        /**
+         * Encodes one value using the declared representation.
+         *
+         * @param nbt   source or destination NBT compound, non-null
+         * @param key   stable NBT field key, non-null
+         * @param value field value; null handling is defined by the codec
+         */
+        void write(CompoundTag nbt, String key, Value value);
+    }
+
+    /**
+     * Reads a value from NBT.
+     */
+    @FunctionalInterface
+    interface NbtReader<Value> {
+        /**
+         * Decodes one value using the declared representation.
+         *
+         * @param nbt          source or destination NBT compound, non-null
+         * @param key          stable NBT field key, non-null
+         * @param defaultValue fallback for missing data, possibly null
+         * @return decoded field value; null handling follows the codec contract
+         */
+        Value read(CompoundTag nbt, String key, Value defaultValue);
+    }
+
+    /**
+     * Writes a value as a standalone {@link Tag}.
+     */
+    @FunctionalInterface
+    interface NbtElementWriter<Value> {
+        /**
+         * Encodes one value using the declared representation.
+         *
+         * @param value field value; null handling is defined by the codec
+         * @return encoded standalone NBT tag; null only if the configured writer permits it
+         */
+        Tag write(Value value);
+    }
+
+    /**
+     * Reads a value from a standalone {@link Tag}.
+     */
+    @FunctionalInterface
+    interface NbtElementReader<Value> {
+        /**
+         * Decodes one value using the declared representation.
+         *
+         * @param element      nested value codec or NBT element as required by this method
+         * @param defaultValue fallback for missing data, possibly null
+         * @return decoded field value; null handling follows the codec contract
+         */
+        Value read(Tag element, Value defaultValue);
+    }
+
+    /**
+     * Writes a value into the network buffer.
+     */
+    @FunctionalInterface
+    interface NetworkWriter<Value> {
+        /**
+         * Encodes one value using the declared representation.
+         *
+         * @param buf   network buffer; reader/writer indices advance on success
+         * @param value field value; null handling is defined by the codec
+         */
+        void write(FriendlyByteBuf buf, Value value);
+    }
+
+    /**
+     * Reads a value from the network buffer.
+     */
+    @FunctionalInterface
+    interface NetworkReader<Value> {
+        /**
+         * Decodes one value using the declared representation.
+         *
+         * @param buf network buffer; reader/writer indices advance on success
+         * @return decoded field value; null handling follows the codec contract
+         */
+        Value read(FriendlyByteBuf buf);
+    }
+
+    /**
+     * Copies a value.
+     */
+    @FunctionalInterface
+    interface ValueCopier<Value> {
+        /**
+         * Copies a value according to the codec's mutability contract.
+         *
+         * @param value field value; null handling is defined by the codec
+         * @return defensive copy, or the same reference for immutable values; possibly null
+         */
+        Value copy(Value value);
+    }
+
+    /**
+     * Compares two values.
+     */
+    @FunctionalInterface
+    interface ValueEquality<Value> {
+        /**
+         * Compares values using codec-specific equality.
+         *
+         * @param first  first value to compare, possibly null
+         * @param second second value to compare, possibly null
+         * @return true if codec equality considers both values equal
+         */
+        boolean areEqual(Value first, Value second);
     }
 
     /**
@@ -410,122 +527,5 @@ public interface FieldCodec<Value> {
                 }
             };
         }
-    }
-
-    /**
-     * Writes a value into NBT.
-     */
-    @FunctionalInterface
-    interface NbtWriter<Value> {
-        /**
-         * Encodes one value using the declared representation.
-         *
-         * @param nbt   source or destination NBT compound, non-null
-         * @param key   stable NBT field key, non-null
-         * @param value field value; null handling is defined by the codec
-         */
-        void write(CompoundTag nbt, String key, Value value);
-    }
-
-    /**
-     * Reads a value from NBT.
-     */
-    @FunctionalInterface
-    interface NbtReader<Value> {
-        /**
-         * Decodes one value using the declared representation.
-         *
-         * @param nbt          source or destination NBT compound, non-null
-         * @param key          stable NBT field key, non-null
-         * @param defaultValue fallback for missing data, possibly null
-         * @return decoded field value; null handling follows the codec contract
-         */
-        Value read(CompoundTag nbt, String key, Value defaultValue);
-    }
-
-    /**
-     * Writes a value as a standalone {@link Tag}.
-     */
-    @FunctionalInterface
-    interface NbtElementWriter<Value> {
-        /**
-         * Encodes one value using the declared representation.
-         *
-         * @param value field value; null handling is defined by the codec
-         * @return encoded standalone NBT tag; null only if the configured writer permits it
-         */
-        Tag write(Value value);
-    }
-
-    /**
-     * Reads a value from a standalone {@link Tag}.
-     */
-    @FunctionalInterface
-    interface NbtElementReader<Value> {
-        /**
-         * Decodes one value using the declared representation.
-         *
-         * @param element      nested value codec or NBT element as required by this method
-         * @param defaultValue fallback for missing data, possibly null
-         * @return decoded field value; null handling follows the codec contract
-         */
-        Value read(Tag element, Value defaultValue);
-    }
-
-    /**
-     * Writes a value into the network buffer.
-     */
-    @FunctionalInterface
-    interface NetworkWriter<Value> {
-        /**
-         * Encodes one value using the declared representation.
-         *
-         * @param buf   network buffer; reader/writer indices advance on success
-         * @param value field value; null handling is defined by the codec
-         */
-        void write(FriendlyByteBuf buf, Value value);
-    }
-
-    /**
-     * Reads a value from the network buffer.
-     */
-    @FunctionalInterface
-    interface NetworkReader<Value> {
-        /**
-         * Decodes one value using the declared representation.
-         *
-         * @param buf network buffer; reader/writer indices advance on success
-         * @return decoded field value; null handling follows the codec contract
-         */
-        Value read(FriendlyByteBuf buf);
-    }
-
-    /**
-     * Copies a value.
-     */
-    @FunctionalInterface
-    interface ValueCopier<Value> {
-        /**
-         * Copies a value according to the codec's mutability contract.
-         *
-         * @param value field value; null handling is defined by the codec
-         * @return defensive copy, or the same reference for immutable values; possibly null
-         */
-        Value copy(Value value);
-    }
-
-    /**
-     * Compares two values.
-     */
-    @FunctionalInterface
-    interface ValueEquality<Value> {
-        /**
-         * Compares values using codec-specific equality.
-         *
-         * @param first  first value to compare, possibly null
-         * @param second second value to compare, possibly null
-         * @return true if codec equality considers both values equal
-         */
-        boolean areEqual(Value first, Value second);
     }
 }

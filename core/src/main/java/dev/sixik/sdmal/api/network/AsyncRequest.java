@@ -1,10 +1,9 @@
 package dev.sixik.sdmal.api.network;
 
 import dev.sixik.sdmal.core.network.AsyncRequestRuntime;
+import net.minecraft.world.entity.player.Player;
 
 import java.util.concurrent.CompletableFuture;
-
-import net.minecraft.world.entity.player.Player;
 
 /**
  * Typed request whose response is delivered asynchronously over the same annotated transport.

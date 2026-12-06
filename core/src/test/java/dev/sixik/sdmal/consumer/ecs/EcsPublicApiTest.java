@@ -1,25 +1,22 @@
 package dev.sixik.sdmal.consumer.ecs;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
 import dev.sixik.sdmal.api.ecs.Component;
-import dev.sixik.sdmal.api.ecs.SnapshotTickableComponent;
 import dev.sixik.sdmal.api.ecs.EcsContext;
 import dev.sixik.sdmal.api.ecs.EcsObjectManager;
+import dev.sixik.sdmal.api.ecs.SnapshotTickableComponent;
 import dev.sixik.sdmal.api.ecs.annotations.EcsPersist;
 import dev.sixik.sdmal.api.ecs.annotations.EcsSync;
 import dev.sixik.sdmal.api.ecs.serialization.EcsNetworkSerializer;
 import dev.sixik.sdmal.api.ecs.serialization.EcsNetworkSerializers;
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializer;
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializers;
-
 import io.netty.buffer.Unpooled;
-
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
-
 import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Uses only public ECS imports to integrate custom adapters, automatic ticking and component
@@ -112,7 +109,8 @@ class EcsPublicApiTest {
      *
      * @param text arbitrary immutable test text
      */
-    private record Value(String text) {}
+    private record Value(String text) {
+    }
 
     /**
      * Ordinary consumer component; no scheduler registration or internal schema access is needed.
@@ -137,7 +135,7 @@ class EcsPublicApiTest {
 
         /**
          * @param snapshot immutable input
-         * @param context deferred commands
+         * @param context  deferred commands
          * @return next value
          */
         @Override
@@ -146,7 +144,7 @@ class EcsPublicApiTest {
         }
 
         /**
-         * @param result completed value
+         * @param result  completed value
          * @param context owner context
          */
         @Override

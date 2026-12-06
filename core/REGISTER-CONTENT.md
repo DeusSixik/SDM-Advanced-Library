@@ -2,8 +2,9 @@
 
 `@RegisterContent` автоматически регистрирует публичные классы, наследующие
 `Item`, `Block`, `BlockEntity`, `Entity`, `AbstractContainerMenu`, и классы,
-реализующие `ContentTab`. Для клиента также поддерживаются `Screen`,
-`AbstractContainerScreen` и `EntityRenderer`.
+реализующие `ContentTab`. Также можно объявлять каталоги блоков, рецепты,
+серверные команды, генераторы чанков, частицы и эффекты. Клиентские объявления
+включают экраны, renderer, клавиши и sprite-провайдеры частиц.
 Processor записывает common-классы в `META-INF/sdmal/content`, клиентские —
 в отдельный `META-INF/sdmal/content-client`; библиотека обнаруживает
 все индексы модов и подключает регистрацию к Fabric/Forge/NeoForge. Сгенерированные
@@ -258,15 +259,40 @@ player.openMenu(new SimpleMenuProvider(
 собственные вызовы `MenuScreens.register`, DeferredRegister меню и Fabric-регистрация
 не нужны.
 
-Этот контракт фабрики получает window id и Inventory. Дополнительный opening
-payload (`BlockPos`, UUID магазина и т.п.) автоматически не передаётся. Обычные
-slots/data slots синхронизируются Minecraft; для произвольных данных используйте
-сетевой API библиотеки и свою проверку доступа. Серверное меню должно работать
-с авторитетными данными; нельзя доверять клиентским ценам, предметам или UUID.
+### Меню с данными открытия
 
-Готовый пример — `AnnotatedMenu`, `client/AnnotatedMenuScreen` и `AnnotatedToken`.
-ПКМ с `/give @s sdmal:annotated_token` открывает меню на одну строку. Это временный
-демонстрационный inventory: при закрытии содержимое возвращается игроку.
+На Minecraft 1.21.1 и новее `@MenuOpeningData` передаёт данные от сервера к
+клиенту вместе с открытием меню. Укажите тип данных, добавьте его последним
+аргументом конструктора и объявите публичную статическую фабрику кодека.
+
+```java
+@RegisterContent(id = "mymod:shop")
+@MenuOpeningData(BlockPos.class)
+public final class ShopMenu extends AbstractContainerMenu {
+    private final BlockPos shopPos;
+
+    public ShopMenu(MenuType<?> type, int windowId, Inventory inventory, BlockPos shopPos) {
+        super(type, windowId);
+        this.shopPos = shopPos;
+    }
+
+    public static StreamCodec<RegistryFriendlyByteBuf, BlockPos> openingDataCodec() {
+        return BlockPos.STREAM_CODEC.cast();
+    }
+
+    // stillValid и quickMoveStack реализуются по правилам вашего меню.
+}
+```
+
+На серверном потоке после проверки доступа к магазину:
+
+```java
+RegisteredContent.openMenu(player, ShopMenu.class, Component.literal("Shop"), shopPos);
+```
+
+Обе стороны получают `shopPos` в конструкторе. Клиентский экран по-прежнему
+связывается с меню по id. Для обновлений уже открытого меню используйте slots,
+data slots или сетевой API.
 
 ## Обычный Screen без меню
 
@@ -288,7 +314,49 @@ RegisteredScreens.open(SettingsScreen.class, Component.literal("Settings"));
 `dev.sixik.sdmal.api.content.client.RegisteredScreens.open` ставит создание и показ
 на клиентский поток. `create(Class, Component)` создаёт без показа и требует уже
 находиться на клиентском потоке. Noarg-экран задаёт заголовок сам. Container screens
-открываются через серверный `MenuProvider`; standalone API для них не применяется.
+открываются с сервера через `MenuProvider` или `RegisteredContent.openMenu`.
+
+## Каталог блоков
+
+```java
+@RegisterContent(id = "mymod:trim", tab = "mymod:main")
+public final class TrimCatalog implements BlockCatalog {
+    @Override
+    public void describe(Entries blocks) {
+        blocks.add("light_trim", 0, properties -> new Block(properties.strength(1.5F)));
+        blocks.add("dark_trim", 1, properties -> new Block(properties.strength(1.5F)));
+    }
+}
+```
+
+Каждая запись получает блок и BlockItem в пространстве имён каталога. Для доступа
+используйте `RegisteredContent.block("mymod:light_trim")` и
+`RegisteredContent.item("mymod:light_trim")`. Порядок во вкладке задаёт ordinal
+каждой записи. Переданные в фабрику свойства уже содержат ключ блока.
+
+## Рецепты, команды и генераторы чанков
+
+- `RecipeContent<R>` возвращает `RecipeSerializer<R>` из `serializer()`.
+  Для рецепта с существующим типом переопределите `registersRecipeType()` и
+  верните `false`. Используйте `RegisteredContent.recipeSerializer(Declaration.class)`
+  и `RegisteredContent.recipeType(Declaration.class)` для созданных записей.
+- `CommandContent.register(dispatcher, registries, environment)` добавляет
+  команды при построении серверного диспетчера. Имена команд задаются их литералами.
+- `ChunkGeneratorContent.codec()` возвращает `MapCodec` генератора. Его id
+  используется в данных Minecraft при выборе типа генератора.
+
+## Клавиши, частицы и эффекты
+
+- Аннотированный `KeyMapping` с публичным конструктором без аргументов
+  появляется в настройках управления. `RegisteredKeyMappings.get(MyKey.class)`
+  возвращает зарегистрированный экземпляр на клиенте.
+- `ParticleType` или `SimpleParticleType` объявляется в common-коде. Для
+  `SimpleParticleType` клиентский `SpriteParticleProvider<T>` с тем же id
+  получает `SpriteSet` в конструкторе. Текстуры объявляются обычным для
+  Minecraft способом.
+- Аннотированные `MobEffect` и `ParticleType` доступны через
+  `RegisteredContent.mobEffect(MyEffect.class)` и
+  `RegisteredContent.particleType(MyParticle.class)`.
 
 ## Разделение клиента и dedicated server
 
@@ -319,6 +387,10 @@ server не загружаются Screen, renderer и их классы Minecra
 | `AbstractContainerScreen<M>` | `(M, Inventory, Component)`, допустим совместимый menu superclass |
 | `EntityRenderer` | `(EntityRendererProvider.Context)` |
 | standalone `Screen` | `(Component)` либо без аргументов |
+| Меню с `@MenuOpeningData` | `(MenuType<?>, int, Inventory, Payload)` и `openingDataCodec()` |
+| `BlockCatalog`, `RecipeContent<R>`, `CommandContent`, `ChunkGeneratorContent` | без аргументов |
+| `KeyMapping`, `ParticleType`, `MobEffect` | без аргументов |
+| `SpriteParticleProvider<T>` | `(SpriteSet)` |
 
 Внедрённые свойства уже содержат ключ регистрации в версиях, где он обязателен.
 Изменяйте переданные properties вместо создания нового экземпляра без `setId`.

@@ -2,21 +2,22 @@ package dev.sixik.sdmal.api.ecs;
 
 import dev.sixik.sdmal.api.ecs.sync.Field;
 import dev.sixik.sdmal.api.ecs.sync.FieldCodecs;
-import dev.sixik.sdmal.api.ecs.sync.NetworkComponent.DeltaTracker;
 import dev.sixik.sdmal.api.ecs.sync.NetworkComponent;
+import dev.sixik.sdmal.api.ecs.sync.NetworkComponent.DeltaTracker;
 import dev.sixik.sdmal.api.ecs.sync.TrackedField;
 import dev.sixik.sdmal.impl.ecs.EcsObjectTicker;
 import io.netty.buffer.Unpooled;
+import net.minecraft.SharedConstants;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.Bootstrap;
+import org.openjdk.jmh.annotations.*;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-import net.minecraft.SharedConstants;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.server.Bootstrap;
-import org.openjdk.jmh.annotations.*;
 
 /**
  * Measures ECS tick dispatch and correctness-preserving field snapshot serialization.
@@ -56,11 +57,17 @@ public class EcsBenchmark {
      * Tick sequence used by the object benchmark.
      */
     private long tick;
-    /** Previous map-iteration dispatch path for comparison with stable active arrays. */
+    /**
+     * Previous map-iteration dispatch path for comparison with stable active arrays.
+     */
     private Map<UUID, EcsObject> legacyObjects;
-    /** Independent sequence for the previous dispatch path. */
+    /**
+     * Independent sequence for the previous dispatch path.
+     */
     private long legacyTick;
-    /** Mutable declaration list representing the previous per-call schema copying input. */
+    /**
+     * Mutable declaration list representing the previous per-call schema copying input.
+     */
     private List<Field<?>> declarations;
 
     /**
@@ -117,6 +124,7 @@ public class EcsBenchmark {
 
     /**
      * Measures the previous weakly consistent map traversal on the same component workload.
+     *
      * @return last sequence issued to every object
      */
     @Benchmark
@@ -128,20 +136,27 @@ public class EcsBenchmark {
 
     /**
      * Measures the previous immutable schema copy performed on every schema lookup.
+     *
      * @return newly copied field declarations, observed by JMH
      */
     @Benchmark
-    public List<Field<?>> uncachedFieldSchema() { return List.copyOf(declarations); }
+    public List<Field<?>> uncachedFieldSchema() {
+        return List.copyOf(declarations);
+    }
 
     /**
      * Measures reuse of a frozen schema on repeated lookups.
+     *
      * @return shared immutable declarations, observed by JMH
      */
     @Benchmark
-    public List<Field<?>> cachedFieldSchema() { return synced.syncedFields(); }
+    public List<Field<?>> cachedFieldSchema() {
+        return synced.syncedFields();
+    }
 
     /**
      * Dispatches the same 128-object workload through the world integration helper.
+     *
      * @return last dispatched manager sequence, observed by JMH
      */
     @Benchmark
@@ -152,6 +167,7 @@ public class EcsBenchmark {
 
     /**
      * Measures a frozen world without dispatching components.
+     *
      * @return unchanged manager sequence, observed by JMH
      */
     @Benchmark

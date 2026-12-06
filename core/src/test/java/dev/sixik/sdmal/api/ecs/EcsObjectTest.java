@@ -1,7 +1,5 @@
 package dev.sixik.sdmal.api.ecs;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -14,10 +12,43 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 /**
  * Exercises source ECS contracts and regressions in ownership, callbacks and deferred work.
  */
 class EcsObjectTest {
+    /**
+     * Attempts one concurrent ownership claim.
+     *
+     * @param object    target owner
+     * @param component shared component instance
+     * @param start     gate coordinating the two attempts
+     * @return one for successful attachment, zero for an ownership conflict
+     * @throws InterruptedException if the gate is interrupted
+     */
+    private static int tryAttach(EcsObject object, Counter component, CountDownLatch start)
+            throws InterruptedException {
+        start.await();
+        try {
+            object.attach(component);
+            return 1;
+        } catch (IllegalStateException conflict) {
+            return 0;
+        }
+    }
+
+    /**
+     * Creates a fresh descriptor for each duplicate-policy scenario.
+     *
+     * @param policy duplicate handling policy
+     * @return non-null counter descriptor
+     */
+    private static ComponentType<Counter> type(
+            ComponentType.DuplicatePolicy policy) {
+        return new ComponentType<>("test:counter", Counter.class, policy, Counter::new);
+    }
+
     /**
      * Verifies every duplicate policy against two distinct instances of the same type.
      *
@@ -157,7 +188,8 @@ class EcsObjectTest {
         assertFalse(component.isAttached());
         assertTrue(component.owner().isEmpty());
         assertFalse(object.hasPendingDeferred());
-        assertThrows(DetachedException.class, () -> object.defer(() -> {}));
+        assertThrows(DetachedException.class, () -> object.defer(() -> {
+        }));
         assertThrows(DetachedException.class, () -> object.attach(new Counter()));
     }
 
@@ -217,59 +249,25 @@ class EcsObjectTest {
     }
 
     /**
-     * Attempts one concurrent ownership claim.
-     *
-     * @param object target owner
-     * @param component shared component instance
-     * @param start gate coordinating the two attempts
-     * @return one for successful attachment, zero for an ownership conflict
-     * @throws InterruptedException if the gate is interrupted
-     */
-    private static int tryAttach(EcsObject object, Counter component, CountDownLatch start)
-            throws InterruptedException {
-        start.await();
-        try {
-            object.attach(component);
-            return 1;
-        } catch (IllegalStateException conflict) {
-            return 0;
-        }
-    }
-
-    /**
-     * Creates a fresh descriptor for each duplicate-policy scenario.
-     *
-     * @param policy duplicate handling policy
-     * @return non-null counter descriptor
-     */
-    private static ComponentType<Counter> type(
-            ComponentType.DuplicatePolicy policy) {
-        return new ComponentType<>("test:counter", Counter.class, policy, Counter::new);
-    }
-
-    /**
      * Tickable fixture exposing priority and callback order without Minecraft dependencies.
      */
     private static class Counter extends Component implements TickableComponent {
         /**
-         * Number of received ticks, initially zero.
-         */
-        int ticks;
-
-        /**
-         * Mutable priority used by explicit resort tests.
-         */
-        int order;
-
-        /**
          * Optional callback sequence destination.
          */
         final List<String> calls;
-
         /**
          * Name stored in the callback sequence.
          */
         final String name;
+        /**
+         * Number of received ticks, initially zero.
+         */
+        int ticks;
+        /**
+         * Mutable priority used by explicit resort tests.
+         */
+        int order;
 
         /**
          * Creates an unnamed counter with default priority.
@@ -281,7 +279,7 @@ class EcsObjectTest {
         /**
          * Creates a priority/order fixture.
          *
-         * @param name entry name
+         * @param name  entry name
          * @param order tick priority
          * @param calls optional sequence destination
          */

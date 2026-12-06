@@ -1,15 +1,15 @@
 package dev.sixik.sdmal.example.content;
 
-import dev.sixik.sdmal.api.content.annotations.RegisterContent;
-
-import net.minecraft.world.item.Item;
 import dev.sixik.sdmal.api.content.RegisteredContent;
+import dev.sixik.sdmal.api.content.annotations.RegisterContent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.InteractionResult;
+
 //? if <1.21.2 {
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.item.ItemStack;
@@ -30,17 +30,17 @@ public final class AnnotatedToken extends Item {
     /**
      * Opens the automatically bound menu/screen pair from the authoritative server side.
      *
-     * @param level interacting player's world
+     * @param level  interacting player's world
      * @param player player opening the example
-     * @param hand hand holding the token
+     * @param hand   hand holding the token
      * @return successful interaction without consuming the token
      */
     @Override
-    //? if >=1.21.2 {
+            //? if >=1.21.2 {
     /*public InteractionResult use(Level level, Player player, InteractionHand hand) {
-    *///?} else {
+     *///?} else {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-    //?}
+        //?}
         if (!level.isClientSide()) {
             player.openMenu(new SimpleMenuProvider(
                     (windowId, inventory, openingPlayer) -> RegisteredContent.menu(AnnotatedMenu.class, windowId, inventory),
@@ -48,7 +48,7 @@ public final class AnnotatedToken extends Item {
         }
         //? if >=1.21.2 {
         /*return InteractionResult.SUCCESS;
-        *///?} else {
+         *///?} else {
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
         //?}
     }

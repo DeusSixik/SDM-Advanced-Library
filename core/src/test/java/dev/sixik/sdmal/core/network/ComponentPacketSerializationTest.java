@@ -1,10 +1,5 @@
 package dev.sixik.sdmal.core.network;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
 import dev.sixik.sdmal.api.ecs.Component;
 import dev.sixik.sdmal.api.ecs.ComponentRegistry;
 import dev.sixik.sdmal.api.ecs.annotations.EcsComponent;
@@ -14,15 +9,15 @@ import dev.sixik.sdmal.api.network.PacketContext;
 import dev.sixik.sdmal.api.network.Side;
 import dev.sixik.sdmal.api.network.annotations.NetworkPacket;
 import dev.sixik.sdmal.core.ecs.serialization.NetworkSerialization;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
-
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class ComponentPacketSerializationTest {
     @BeforeAll
@@ -63,7 +58,8 @@ class ComponentPacketSerializationTest {
 
         private int serverCache = 17;
 
-        public ShopComponent() {}
+        public ShopComponent() {
+        }
 
         public int energy() {
             return energy;
@@ -85,18 +81,21 @@ class ComponentPacketSerializationTest {
     @NetworkPacket(id = "sdmal_test:shop_snapshot", side = Side.CLIENT)
     private record ShopSnapshot(UUID shopId, ShopComponent component) implements Packet {
         @Override
-        public void handle(PacketContext context) {}
+        public void handle(PacketContext context) {
+        }
     }
 
     private static final class UnregisteredComponent extends Component {
         @EcsSync("value")
         private int value;
 
-        public UnregisteredComponent() {}
+        public UnregisteredComponent() {
+        }
     }
 
     private record UnregisteredSnapshot(UnregisteredComponent component) implements Packet {
         @Override
-        public void handle(PacketContext context) {}
+        public void handle(PacketContext context) {
+        }
     }
 }

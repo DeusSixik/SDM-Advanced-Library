@@ -4,8 +4,8 @@ import dev.sixik.sdmal.api.repository.Repositories;
 import dev.sixik.sdmal.api.repository.Repository;
 import dev.sixik.sdmal.api.repository.RepositoryManagerRegistry;
 import dev.sixik.sdmal.api.repository.RepositoryStorage;
-import dev.sixik.sdmal.example.repository.ShopRepositoryExample.ShopRecord;
 import dev.sixik.sdmal.core.utils.ObjectArrayView;
+import dev.sixik.sdmal.example.repository.ShopRepositoryExample.ShopRecord;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
 import java.io.IOException;
@@ -23,10 +23,12 @@ public final class RepositoryUsageExample {
     /**
      * Prevents construction.
      */
-    private RepositoryUsageExample() {}
+    private RepositoryUsageExample() {
+    }
 
     /**
      * Runs the local example with a directory that can be inspected afterwards.
+     *
      * @param arguments optional parent directory for the generated example data
      * @throws IOException if the example directory cannot be created
      */
@@ -41,9 +43,10 @@ public final class RepositoryUsageExample {
 
     /**
      * Executes a complete scenario using the same definition for three different backends.
+     *
      * @param parent parent directory; each invocation creates a unique run subdirectory
      * @return paths and persisted results for inspection
-     * @throws IOException if creating the example directories fails
+     * @throws IOException           if creating the example directories fails
      * @throws IllegalStateException if a migration did not reproduce the source records
      */
     public static RunResult runLocal(Path parent) throws IOException {
@@ -53,13 +56,13 @@ public final class RepositoryUsageExample {
         UUID shopId;
 
         try (var manager = backends.create("json");
-                var shops = manager.open("shops", ShopRepositoryExample.DEFINITION)) {
+             var shops = manager.open("shops", ShopRepositoryExample.DEFINITION)) {
             shopId = demonstrateCrud(shops);
         }
 
         ShopRecord saved;
         try (var manager = backends.create("json");
-                var cache = new RepositoryStorage<>(manager.open("shops", ShopRepositoryExample.DEFINITION))) {
+             var cache = new RepositoryStorage<>(manager.open("shops", ShopRepositoryExample.DEFINITION))) {
             cache.loadAll();
             ShopRecord original = cache.get(shopId).orElseThrow();
             saved = new ShopRecord(original.id(), "building_updated", original.order() + 1);
@@ -80,11 +83,11 @@ public final class RepositoryUsageExample {
 
         int entries;
         try (var sourceManager = backends.create("json");
-                var nbtManager = backends.create("nbt");
-                var sqlManager = backends.create("h2");
-                var source = sourceManager.open("shops", ShopRepositoryExample.DEFINITION);
-                var nbt = nbtManager.open("shops", ShopRepositoryExample.DEFINITION);
-                var sql = sqlManager.open("shops", ShopRepositoryExample.DEFINITION)) {
+             var nbtManager = backends.create("nbt");
+             var sqlManager = backends.create("h2");
+             var source = sourceManager.open("shops", ShopRepositoryExample.DEFINITION);
+             var nbt = nbtManager.open("shops", ShopRepositoryExample.DEFINITION);
+             var sql = sqlManager.open("shops", ShopRepositoryExample.DEFINITION)) {
             Map<UUID, ShopRecord> expected = source.findAll();
             entries = Repositories.copy(source, nbt);
             Repositories.copy(nbt, sql);
@@ -94,7 +97,7 @@ public final class RepositoryUsageExample {
         }
 
         try (var manager = backends.create("json");
-                var versioned = manager.open("versioned_shops", VersionedShopCodec.DEFINITION)) {
+             var versioned = manager.open("versioned_shops", VersionedShopCodec.DEFINITION)) {
             versioned.upsert(saved.id(), saved);
             requireEqual(saved, versioned.find(saved.id()).orElseThrow());
         }
@@ -103,6 +106,7 @@ public final class RepositoryUsageExample {
 
     /**
      * Registers backend factories selected by an application configuration string.
+     *
      * @param run unique run directory
      * @return independent factory registry; create owns the returned manager
      */
@@ -116,6 +120,7 @@ public final class RepositoryUsageExample {
 
     /**
      * Demonstrates single and batch operations on data belonging only to this run.
+     *
      * @param shops repository opened with the shared shop definition
      * @return identity of the primary shop retained for the cache walkthrough
      */
@@ -144,8 +149,9 @@ public final class RepositoryUsageExample {
 
     /**
      * Makes failed round-trips visible when the example is executed outside JUnit.
+     *
      * @param expected expected persisted value
-     * @param actual restored value
+     * @param actual   restored value
      * @throws IllegalStateException when a backend or migration returns different data
      */
     private static void requireEqual(Object expected, Object actual) {
@@ -155,9 +161,11 @@ public final class RepositoryUsageExample {
 
     /**
      * Results retained on disk after the walkthrough closes all repository handles.
+     *
      * @param directory unique run root
      * @param savedShop final primary shop data
-     * @param entries number of records copied into each backend
+     * @param entries   number of records copied into each backend
      */
-    public record RunResult(Path directory, ShopRecord savedShop, int entries) {}
+    public record RunResult(Path directory, ShopRecord savedShop, int entries) {
+    }
 }

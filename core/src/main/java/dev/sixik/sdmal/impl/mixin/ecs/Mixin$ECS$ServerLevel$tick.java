@@ -5,7 +5,6 @@ import dev.sixik.sdmal.api.ecs.EcsObjectManager;
 import dev.sixik.sdmal.api.ecs.minecraft.LevelEcsAccess;
 import dev.sixik.sdmal.impl.ecs.EcsObjectFileStorage;
 import dev.sixik.sdmal.impl.ecs.EcsObjectTicker;
-import java.io.IOException;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProgressListener;
 import net.minecraft.world.level.Level;
@@ -16,15 +15,23 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Dispatches ECS phases around server-world simulation and persists its manager. */
+import java.io.IOException;
+
+/**
+ * Dispatches ECS phases around server-world simulation and persists its manager.
+ */
 @Mixin(ServerLevel.class)
 public final class Mixin$ECS$ServerLevel$tick {
 
-    /** World-specific file session; a failed load disables automatic replacement. */
-    @Unique private EcsObjectFileStorage sdm$storage;
+    /**
+     * World-specific file session; a failed load disables automatic replacement.
+     */
+    @Unique
+    private EcsObjectFileStorage sdm$storage;
 
     /**
      * Opens PRE before vanilla simulation while respecting world freeze.
+     *
      * @param ci Mixin callback state
      */
     @Inject(method = "tick", at = @At("HEAD"))
@@ -38,16 +45,18 @@ public final class Mixin$ECS$ServerLevel$tick {
 
     /**
      * Runs NORMAL after entities and immediately before block-entity ticks.
+     *
      * @param ci Mixin callback state
      */
     @Inject(method = "tick", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/server/level/ServerLevel;tickBlockEntities()V"))
+            target = "Lnet/minecraft/server/level/ServerLevel;tickBlockEntities()V"))
     private void sdm$normalTick(CallbackInfo ci) {
         EcsObjectTicker.normal(LevelEcsAccess.getManager((Level) (Object) this));
     }
 
     /**
      * Restores ECS after ServerLevel has finished initializing its server/dimension references.
+     *
      * @param ci callback state supplied by Mixin
      */
     @Inject(method = "<init>", at = @At("RETURN"))
@@ -56,11 +65,11 @@ public final class Mixin$ECS$ServerLevel$tick {
         ServerLevel level = (ServerLevel) (Object) this;
         //? if >=26.1 {
         /*var dimension = level.dimension().identifier();
-        *///?} else {
+         *///?} else {
         var dimension = level.dimension().location();
         //?}
         sdm$storage = new EcsObjectFileStorage(EcsObjectFileStorage.pathFor(
-            level.getServer().getWorldPath(LevelResource.ROOT), dimension.getNamespace(), dimension.getPath()));
+                level.getServer().getWorldPath(LevelResource.ROOT), dimension.getNamespace(), dimension.getPath()));
         try {
             var warnings = sdm$storage.load(LevelEcsAccess.getManager(level));
             for (String warning : warnings) SDMAdvancedLibrary.LOGGER.warn("ECS archive: {}", warning);
@@ -71,10 +80,11 @@ public final class Mixin$ECS$ServerLevel$tick {
 
     /**
      * Saves ECS with a vanilla dimension save, respecting save-off/noSave.
+     *
      * @param progress optional vanilla progress reporter
-     * @param flush whether vanilla flushes its storage
-     * @param noSave true when vanilla should skip saving this dimension
-     * @param ci callback state supplied by Mixin
+     * @param flush    whether vanilla flushes its storage
+     * @param noSave   true when vanilla should skip saving this dimension
+     * @param ci       callback state supplied by Mixin
      */
     @Inject(method = "save", at = @At("HEAD"))
     private void sdm$save(ProgressListener progress, boolean flush, boolean noSave, CallbackInfo ci) {
@@ -83,6 +93,7 @@ public final class Mixin$ECS$ServerLevel$tick {
 
     /**
      * Captures final state before Level.close unregisters and detaches the manager.
+     *
      * @param ci callback state supplied by Mixin
      */
     @Inject(method = "close", at = @At("HEAD"))
@@ -90,13 +101,17 @@ public final class Mixin$ECS$ServerLevel$tick {
         if (!((ServerLevel) (Object) this).noSave) sdm$saveArchive();
     }
 
-    /** Records save errors without replacing a previous successful archive. */
-    @Unique private void sdm$saveArchive() {
+    /**
+     * Records save errors without replacing a previous successful archive.
+     */
+    @Unique
+    private void sdm$saveArchive() {
         if (sdm$storage == null || !sdm$storage.isWritable()) return;
         EcsObjectManager manager = LevelEcsAccess.getManager((Level) (Object) this);
         if (manager.isClosed()) return;
-        try { sdm$storage.save(manager); }
-        catch (IOException | dev.sixik.sdmal.api.ecs.EcsObjectException failure) {
+        try {
+            sdm$storage.save(manager);
+        } catch (IOException | dev.sixik.sdmal.api.ecs.EcsObjectException failure) {
             SDMAdvancedLibrary.LOGGER.error("ECS archive save failed; previous archive retained", failure);
         }
     }

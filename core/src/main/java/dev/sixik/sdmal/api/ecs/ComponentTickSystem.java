@@ -1,9 +1,9 @@
 package dev.sixik.sdmal.api.ecs;
 
 import dev.sixik.sdmal.core.utils.ObjectArrayView;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
@@ -26,22 +26,18 @@ final class ComponentTickSystem implements EcsSystem<ComponentTickSystem, Compon
      */
     private static final int MAX_JOBS =
             Math.max(1, Math.min(16, Runtime.getRuntime().availableProcessors()));
-
-    /**
-     * World manager owning every live attachment in this adapter.
-     */
-    private final EcsObjectManager manager;
-
-    /**
-     * Command context shared with the ordinary scheduler.
-     */
-    private final EcsContext context;
-
     /**
      * Concrete type used to group same-class component instances.
      */
     final Class<?> componentClass;
-
+    /**
+     * World manager owning every live attachment in this adapter.
+     */
+    private final EcsObjectManager manager;
+    /**
+     * Command context shared with the ordinary scheduler.
+     */
+    private final EcsContext context;
     /**
      * Stable group id visible to explicit dependencies.
      */
@@ -416,23 +412,19 @@ final class ComponentTickSystem implements EcsSystem<ComponentTickSystem, Compon
          * Exact immutable entry identity, including this attachment's generation.
          */
         final EcsObject.ComponentEntry attachment;
-
-        /**
-         * Last component array in which this entry was verified present.
-         */
-        EcsObject.ComponentEntry[] verifiedEntries;
-
         /**
          * Type-erased callback target; only its own capture and apply may access live component
          * fields.
          */
         final SnapshotTickableComponent<Object, Object> component;
-
         /**
          * Reused private command buffer, not shared with other instances in a chunk.
          */
         final EcsContext.Batch batch = new EcsContext.Batch();
-
+        /**
+         * Last component array in which this entry was verified present.
+         */
+        EcsObject.ComponentEntry[] verifiedEntries;
         /**
          * Scheduler synchronization epoch in which this attachment was observed.
          */

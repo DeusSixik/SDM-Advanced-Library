@@ -6,25 +6,13 @@ import java.util.Objects;
 /**
  * Immutable vanilla cooking data containing expanded ingredient ids, encoded output, time, and XP.
  * Tags are expanded before publication, so queries never access changing registry bindings.
+ *
+ * @param inputItems   Sorted independently owned accepted item ids; never exposed directly.
+ * @param output       Encoded output with worker-readable primitive metadata.
+ * @param cookingTicks Positive cooking duration in game ticks.
+ * @param experience   Nonnegative finite experience awarded per completed operation.
  */
-public final class CookingRecipe {
-    /**
-     * Sorted independently owned accepted item ids; never exposed directly.
-     */
-    private final int[] inputItems;
-    /**
-     * Encoded output with worker-readable primitive metadata.
-     */
-    private final FrozenItemStack output;
-    /**
-     * Positive cooking duration in game ticks.
-     */
-    private final int cookingTicks;
-    /**
-     * Nonnegative finite experience awarded per completed operation.
-     */
-    private final float experience;
-
+public record CookingRecipe(int[] inputItems, FrozenItemStack output, int cookingTicks, float experience) {
     /**
      * Copies ingredient keys and validates detached cooking metadata.
      *
@@ -52,6 +40,7 @@ public final class CookingRecipe {
     /**
      * @return defensive ingredient key copy, intended for index rebuild and diagnostics
      */
+    @Override
     public int[] inputItems() {
         return inputItems.clone();
     }
@@ -59,6 +48,7 @@ public final class CookingRecipe {
     /**
      * @return immutable result descriptor, with owner-thread stack creation
      */
+    @Override
     public FrozenItemStack output() {
         return output;
     }
@@ -66,6 +56,7 @@ public final class CookingRecipe {
     /**
      * @return positive cooking duration in ticks
      */
+    @Override
     public int cookingTicks() {
         return cookingTicks;
     }
@@ -73,6 +64,7 @@ public final class CookingRecipe {
     /**
      * @return nonnegative finite XP per operation
      */
+    @Override
     public float experience() {
         return experience;
     }

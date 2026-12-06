@@ -1,17 +1,15 @@
 package dev.sixik.sdmal.core.content;
 
 import dev.sixik.sdmal.SDMAdvancedLibrary;
-
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
-
 import org.jetbrains.annotations.ApiStatus;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 
 /**
  * Loader bridge for one process-wide automatic content registration.
@@ -31,7 +29,8 @@ public final class ContentRuntime {
     /**
      * Prevents utility construction.
      */
-    private ContentRuntime() {}
+    private ContentRuntime() {
+    }
 
     /**
      * Discovers classes without initialization; compilation indices are sufficient, no generated
@@ -46,10 +45,10 @@ public final class ContentRuntime {
             var resources = loader.getResources(INDEX);
             while (resources.hasMoreElements()) {
                 try (var reader =
-                        new BufferedReader(
-                                new InputStreamReader(
-                                        resources.nextElement().openStream(),
-                                        StandardCharsets.UTF_8))) {
+                             new BufferedReader(
+                                     new InputStreamReader(
+                                             resources.nextElement().openStream(),
+                                             StandardCharsets.UTF_8))) {
                     String name;
                     while ((name = reader.readLine()) != null) {
                         name = name.strip();
@@ -90,7 +89,7 @@ public final class ContentRuntime {
     /**
      * Reorders automatic items after the legacy vanilla tab builder has visited the item registry.
      *
-     * @param tab rebuilt legacy tab
+     * @param tab    rebuilt legacy tab
      * @param output native mutable stack list
      */
     public static void appendLegacy(CreativeModeTab tab, NonNullList<ItemStack> output) {

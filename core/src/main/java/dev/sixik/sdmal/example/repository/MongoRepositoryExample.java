@@ -1,12 +1,6 @@
 package dev.sixik.sdmal.example.repository;
 
-import dev.sixik.sdmal.api.repository.ChangeAwareRepository;
-import dev.sixik.sdmal.api.repository.Repositories;
-import dev.sixik.sdmal.api.repository.Repository;
-import dev.sixik.sdmal.api.repository.RepositoryChange;
-import dev.sixik.sdmal.api.repository.RepositoryException;
-import dev.sixik.sdmal.api.repository.RepositoryStorage;
-import dev.sixik.sdmal.api.repository.RepositorySubscription;
+import dev.sixik.sdmal.api.repository.*;
 import dev.sixik.sdmal.example.repository.ShopRepositoryExample.ShopRecord;
 
 import java.time.Duration;
@@ -23,10 +17,12 @@ public final class MongoRepositoryExample {
     /**
      * Prevents construction.
      */
-    private MongoRepositoryExample() {}
+    private MongoRepositoryExample() {
+    }
 
     /**
      * Runs the example only against an explicitly supplied MongoDB endpoint.
+     *
      * @param arguments connection URI followed by database name
      * @throws InterruptedException if the walkthrough is interrupted while awaiting notifications
      */
@@ -39,19 +35,20 @@ public final class MongoRepositoryExample {
 
     /**
      * Simulates two independent servers sharing one shop collection.
-     * @param uri explicit MongoDB connection URI
+     *
+     * @param uri      explicit MongoDB connection URI
      * @param database database chosen by the caller
      * @return generated collection name; the demo shop is deleted before successful completion
      * @throws InterruptedException when waiting for change delivery is interrupted
-     * @throws RepositoryException when observation fails or does not deliver within ten seconds
+     * @throws RepositoryException  when observation fails or does not deliver within ten seconds
      */
     public static String run(String uri, String database) throws InterruptedException {
         String collection = "shops_example_" + UUID.randomUUID().toString().replace("-", "");
         try (var firstServer = Repositories.mongo(uri, database);
-                var secondServer = Repositories.mongo(uri, database);
-                var remote = secondServer.open(collection, ShopRepositoryExample.DEFINITION);
-                var cache = new RepositoryStorage<>(
-                        firstServer.open(collection, ShopRepositoryExample.DEFINITION), true)) {
+             var secondServer = Repositories.mongo(uri, database);
+             var remote = secondServer.open(collection, ShopRepositoryExample.DEFINITION);
+             var cache = new RepositoryStorage<>(
+                     firstServer.open(collection, ShopRepositoryExample.DEFINITION), true)) {
             cache.loadAll();
             ShopRecord created = new ShopRecord(UUID.randomUUID(), "building", 10);
             remote.upsert(created.id(), created);
@@ -70,9 +67,10 @@ public final class MongoRepositoryExample {
     /**
      * Alternative to the automatic cache: subscribe with application-owned callbacks and lifetime.
      * Callbacks run on a backend worker and must dispatch live ECS work onto its owner executor.
+     *
      * @param repository open change-aware repository
-     * @param onChange receiver of key invalidations; read the latest record rather than replaying stale data
-     * @param onFailure terminal observation failure receiver
+     * @param onChange   receiver of key invalidations; read the latest record rather than replaying stale data
+     * @param onFailure  terminal observation failure receiver
      * @return listener handle; close before the repository or its manager
      */
     @SuppressWarnings("unchecked")
@@ -86,10 +84,11 @@ public final class MongoRepositoryExample {
 
     /**
      * Waits only in this standalone demo; an application normally reacts to notifications.
-     * @param cache observed cache whose terminal error must not be hidden
+     *
+     * @param cache    observed cache whose terminal error must not be hidden
      * @param received expected local state
      * @throws InterruptedException when the caller interrupts the walkthrough
-     * @throws RepositoryException on a stream failure or timeout
+     * @throws RepositoryException  on a stream failure or timeout
      */
     private static void await(RepositoryStorage<UUID, ShopRecord> cache, BooleanSupplier received)
             throws InterruptedException {

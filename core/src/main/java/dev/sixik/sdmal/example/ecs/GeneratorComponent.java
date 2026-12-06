@@ -1,10 +1,9 @@
 package dev.sixik.sdmal.example.ecs;
 
 import dev.sixik.sdmal.api.ecs.Component;
+import dev.sixik.sdmal.api.ecs.EcsContext;
 import dev.sixik.sdmal.api.ecs.SnapshotTickableComponent;
 import dev.sixik.sdmal.api.ecs.TickPhase;
-import dev.sixik.sdmal.api.ecs.EcsContext;
-import dev.sixik.sdmal.api.ecs.EcsObjectManager;
 import dev.sixik.sdmal.api.ecs.annotations.EcsComponent;
 import dev.sixik.sdmal.api.ecs.annotations.EcsData;
 import dev.sixik.sdmal.api.ecs.annotations.EcsPersist;
@@ -47,7 +46,8 @@ public final class GeneratorComponent extends Component
     /**
      * Создаёт компонент с пустой батареей ёмкостью 100 единиц и включённой генерацией.
      */
-    public GeneratorComponent() {}
+    public GeneratorComponent() {
+    }
 
     /**
      * Копирует входные значения на потоке мира. Battery неизменяем, поэтому его можно передать в
@@ -65,7 +65,7 @@ public final class GeneratorComponent extends Component
     /**
      * Считает следующий заряд без обращения к полям компонента или живому миру.
      *
-     * @param input копия входных значений
+     * @param input   копия входных значений
      * @param context очередь команд мира; не используется чистым вычислением
      * @return новое неизменяемое состояние батареи
      */
@@ -80,7 +80,7 @@ public final class GeneratorComponent extends Component
     /**
      * Применяет вычисленный заряд на потоке мира, после завершения всех jobs этого типа.
      *
-     * @param result вычисленное состояние батареи
+     * @param result  вычисленное состояние батареи
      * @param context контекст применения и отложенных команд мира
      */
     @Override
@@ -97,14 +97,6 @@ public final class GeneratorComponent extends Component
     public TickPhase tickPhase() {
         return TickPhase.POST;
     }
-
-    /**
-     * Вход worker: только неизменяемые данные, без ссылки на компонент, EcsObject или Level.
-     *
-     * @param battery состояние батареи до тика
-     * @param running активность генератора
-     */
-    public record Input(Battery battery, boolean running) {}
 
     /**
      * @return неизменяемый текущий заряд; читайте на потоке менеджера
@@ -128,6 +120,17 @@ public final class GeneratorComponent extends Component
     }
 
     /**
+     * Переключает генерацию; следующее writeNetwork автоматически прочитает это обычное поле.
+     *
+     * @param running true для генерации, false для остановки
+     * @throws IllegalStateException если вызов пришёл с чужого потока менеджера
+     */
+    public void setRunning(boolean running) {
+        checkOwnerThread();
+        this.running = running;
+    }
+
+    /**
      * @return число применённых тиков; читайте на потоке менеджера
      */
     public int localTicks() {
@@ -146,21 +149,19 @@ public final class GeneratorComponent extends Component
     }
 
     /**
-     * Переключает генерацию; следующее writeNetwork автоматически прочитает это обычное поле.
+     * Вход worker: только неизменяемые данные, без ссылки на компонент, EcsObject или Level.
      *
-     * @param running true для генерации, false для остановки
-     * @throws IllegalStateException если вызов пришёл с чужого потока менеджера
+     * @param battery состояние батареи до тика
+     * @param running активность генератора
      */
-    public void setRunning(boolean running) {
-        checkOwnerThread();
-        this.running = running;
+    public record Input(Battery battery, boolean running) {
     }
 
     /**
      * Свой тип данных, которому не требуется адаптер: поля record обрабатываются автоматически. В
      * сетевом снимке всего record используются те же стабильные ключи, что у NBT.
      *
-     * @param stored количество заряда в диапазоне [0, capacity]
+     * @param stored   количество заряда в диапазоне [0, capacity]
      * @param capacity максимальный заряд, неотрицательный
      */
     @EcsData
@@ -168,10 +169,10 @@ public final class GeneratorComponent extends Component
         /**
          * Проверяет состояние при создании, NBT-загрузке и чтении сетевого снимка.
          *
-         * @param stored количество заряда в диапазоне [0, capacity]
+         * @param stored   количество заряда в диапазоне [0, capacity]
          * @param capacity максимальный заряд, неотрицательный
          * @throws IllegalArgumentException если заряд или ёмкость отрицательны либо заряд превышает
-         *     ёмкость
+         *                                  ёмкость
          */
         public Battery {
             if (stored < 0 || capacity < stored)

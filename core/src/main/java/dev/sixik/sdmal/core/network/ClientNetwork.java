@@ -1,11 +1,9 @@
 package dev.sixik.sdmal.core.network;
 
 import dev.sixik.sdmal.api.network.Side;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
-
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.concurrent.Executor;

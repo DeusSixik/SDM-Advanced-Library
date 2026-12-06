@@ -1,12 +1,12 @@
 package dev.sixik.sdmal.api.network;
 
-import java.util.Objects;
-import java.util.concurrent.Executor;
-
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.ApiStatus;
+
+import java.util.Objects;
+import java.util.concurrent.Executor;
 
 /**
  * Receiving play connection; player identity comes from the loader, never the payload.

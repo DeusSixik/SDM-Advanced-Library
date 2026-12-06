@@ -1,21 +1,16 @@
 package dev.sixik.sdmal.api.ecs;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.annotations.EcsPersist;
 import dev.sixik.sdmal.api.ecs.annotations.EcsSync;
 import dev.sixik.sdmal.api.ecs.sync.FieldCodecs;
 import dev.sixik.sdmal.api.ecs.sync.NetworkComponent;
 import dev.sixik.sdmal.api.ecs.sync.TrackedField;
-
 import io.netty.buffer.Unpooled;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.Bootstrap;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -26,6 +21,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Verifies host-owned persistence, exact membership and transactional binary decoding.
@@ -46,6 +43,13 @@ class HostedEcsObjectTest {
     }
 
     /**
+     * @return independently owned binary buffer, released by each test
+     */
+    private static FriendlyByteBuf buffer() {
+        return new FriendlyByteBuf(Unpooled.buffer());
+    }
+
+    /**
      * Removes fixture types without disturbing library service registrations.
      */
     @AfterEach
@@ -62,7 +66,8 @@ class HostedEcsObjectTest {
         try (var manager = new EcsObjectManager()) {
             var host = new HostedEcsObject();
             assertTrue(host.object().isEmpty());
-            assertTrue(host.bind(manager, o -> o.attach(new Counter(), type), o -> {}));
+            assertTrue(host.bind(manager, o -> o.attach(new Counter(), type), o -> {
+            }));
             var old = host.object().orElseThrow();
             manager.tickAll();
             assertEquals(1, old.getSingle(type).orElseThrow().value);
@@ -78,7 +83,8 @@ class HostedEcsObjectTest {
             host.unbind();
             manager.tickAll();
             assertTrue(
-                    host.bind(manager, o -> fail("Saved object must not run defaults"), o -> {}));
+                    host.bind(manager, o -> fail("Saved object must not run defaults"), o -> {
+                    }));
             var restored = host.object().orElseThrow();
             assertEquals(old.id(), restored.id());
             assertNotSame(old, restored);
@@ -97,14 +103,16 @@ class HostedEcsObjectTest {
         var type = type(Counter.class, Counter::new);
         try (var manager = new EcsObjectManager()) {
             var first = new HostedEcsObject();
-            first.bind(manager, o -> o.attach(new Counter(), type).value = 67, o -> {});
+            first.bind(manager, o -> o.attach(new Counter(), type).value = 67, o -> {
+            });
             var id = first.object().orElseThrow().id();
             var disk = first.save();
             first.unbind();
             var second = new HostedEcsObject();
             second.load(disk);
             disk.putInt("format", 999);
-            assertTrue(second.bind(manager, o -> fail(), o -> {}));
+            assertTrue(second.bind(manager, o -> fail(), o -> {
+            }));
             assertEquals(id, second.object().orElseThrow().id());
             assertEquals(67, second.object().orElseThrow().getSingle(type).orElseThrow().value);
             second.unbind();
@@ -119,7 +127,8 @@ class HostedEcsObjectTest {
         var type = type(Counter.class, Counter::new);
         try (var manager = new EcsObjectManager()) {
             var host = new HostedEcsObject();
-            host.bind(manager, o -> o.attach(new Counter(), type), o -> {});
+            host.bind(manager, o -> o.attach(new Counter(), type), o -> {
+            });
             var disk = host.save();
             host.unbind();
             ComponentRegistry.instance().unregister(type.id());
@@ -128,7 +137,8 @@ class HostedEcsObjectTest {
             assertEquals(disk, host.save());
             assertEquals(0, manager.size());
             ComponentRegistry.instance().register(type);
-            assertTrue(host.bind(manager, o -> fail(), o -> {}));
+            assertTrue(host.bind(manager, o -> fail(), o -> {
+            }));
             assertTrue(host.restoreFailure().isEmpty());
             host.unbind();
         }
@@ -194,7 +204,8 @@ class HostedEcsObjectTest {
             assertFalse(component.isAttached());
             assertTrue(host.object().isEmpty());
             assertEquals(0, manager.size());
-            assertTrue(host.bind(manager, o -> o.attach(new Counter(), type), o -> {}));
+            assertTrue(host.bind(manager, o -> o.attach(new Counter(), type), o -> {
+            }));
             host.unbind();
         }
     }
@@ -207,11 +218,13 @@ class HostedEcsObjectTest {
         var type = type(Counter.class, Counter::new);
         try (var manager = new EcsObjectManager()) {
             var first = new HostedEcsObject();
-            first.bind(manager, o -> o.attach(new Counter(), type), o -> {});
+            first.bind(manager, o -> o.attach(new Counter(), type), o -> {
+            });
             var second = new HostedEcsObject();
             second.load(first.save());
             assertThrows(
-                    IllegalStateException.class, () -> second.bind(manager, o -> fail(), o -> {}));
+                    IllegalStateException.class, () -> second.bind(manager, o -> fail(), o -> {
+                    }));
             assertEquals(1, manager.size());
             assertFalse(first.object().orElseThrow().isDetached());
             assertTrue(second.object().isEmpty());
@@ -227,7 +240,8 @@ class HostedEcsObjectTest {
         var type = type(BadDetach.class, BadDetach::new);
         try (var manager = new EcsObjectManager()) {
             var host = new HostedEcsObject();
-            host.bind(manager, o -> o.attach(new BadDetach(), type), o -> {});
+            host.bind(manager, o -> o.attach(new BadDetach(), type), o -> {
+            });
             var expected = host.save();
             assertThrows(EcsObjectException.class, host::unbind);
             assertEquals(0, manager.size());
@@ -255,7 +269,7 @@ class HostedEcsObjectTest {
     void network_roundTrip_excludesPrivatePersistedFields() {
         var type = type(Counter.class, Counter::new);
         try (var server = new EcsObjectManager();
-                var client = new EcsObjectManager()) {
+             var client = new EcsObjectManager()) {
             var source = new HostedEcsObject();
             source.bind(
                     server,
@@ -264,9 +278,11 @@ class HostedEcsObjectTest {
                         counter.value = 42;
                         counter.secret = 783;
                     },
-                    o -> {});
+                    o -> {
+                    });
             var target = new HostedEcsObject();
-            target.bind(client, o -> o.attach(new Counter(), type), o -> {});
+            target.bind(client, o -> o.attach(new Counter(), type), o -> {
+            });
             var old = target.object().orElseThrow();
             FriendlyByteBuf buffer = buffer();
             try {
@@ -300,7 +316,7 @@ class HostedEcsObjectTest {
                         ComponentType.DuplicatePolicy.ALLOW_MULTIPLE);
         var plain = type(Plain.class, Plain::new);
         try (var server = new EcsObjectManager();
-                var client = new EcsObjectManager()) {
+             var client = new EcsObjectManager()) {
             var source = new HostedEcsObject();
             source.bind(
                     server,
@@ -309,13 +325,17 @@ class HostedEcsObjectTest {
                         o.attach(new Tracked(), type).value.set(91);
                         o.attach(new Plain(), plain);
                     },
-                    o -> {});
+                    o -> {
+                    });
             var target = new HostedEcsObject();
-            target.bind(client, o -> {}, o -> {});
+            target.bind(client, o -> {
+            }, o -> {
+            });
             var buffer = buffer();
             try {
                 source.writeNetwork(buffer);
-                target.readNetwork(buffer, o -> {});
+                target.readNetwork(buffer, o -> {
+                });
                 var mirror = target.object().orElseThrow();
                 assertEquals(
                         List.of(7, 91), mirror.get(type).stream().map(c -> c.value.get()).toList());
@@ -342,18 +362,21 @@ class HostedEcsObjectTest {
     void network_truncatedFrame_keepsPreviousCompositionAndReaderIndex() {
         var type = type(Counter.class, Counter::new);
         try (var server = new EcsObjectManager();
-                var client = new EcsObjectManager()) {
+             var client = new EcsObjectManager()) {
             var source = new HostedEcsObject();
-            source.bind(server, o -> o.attach(new Counter(), type), o -> {});
+            source.bind(server, o -> o.attach(new Counter(), type), o -> {
+            });
             var target = new HostedEcsObject();
-            target.bind(client, o -> o.attach(new Counter(), type), o -> {});
+            target.bind(client, o -> o.attach(new Counter(), type), o -> {
+            });
             var before = target.object().orElseThrow();
             var buffer = buffer();
             try {
                 source.writeNetwork(buffer);
                 for (int length = 0; length < buffer.writerIndex(); length++) {
                     var prefix = new FriendlyByteBuf(buffer.slice(0, length));
-                    assertThrows(RuntimeException.class, () -> target.readNetwork(prefix, o -> {}));
+                    assertThrows(RuntimeException.class, () -> target.readNetwork(prefix, o -> {
+                    }));
                     assertEquals(0, prefix.readerIndex());
                     assertSame(before, target.object().orElseThrow());
                 }
@@ -374,7 +397,8 @@ class HostedEcsObjectTest {
         var type = type(Counter.class, Counter::new);
         try (var client = new EcsObjectManager()) {
             var target = new HostedEcsObject();
-            target.bind(client, o -> o.attach(new Counter(), type), o -> {});
+            target.bind(client, o -> o.attach(new Counter(), type), o -> {
+            });
             var before = target.object().orElseThrow();
             for (int problem = 0; problem < 6; problem++) {
                 var buffer = buffer();
@@ -389,7 +413,8 @@ class HostedEcsObjectTest {
                     new Counter().writeNetwork(buffer);
                     if (problem == 4) buffer.writeByte(99);
                     buffer.setInt(0, problem == 5 ? Integer.MAX_VALUE : buffer.writerIndex() - 4);
-                    assertThrows(RuntimeException.class, () -> target.readNetwork(buffer, o -> {}));
+                    assertThrows(RuntimeException.class, () -> target.readNetwork(buffer, o -> {
+                    }));
                     assertSame(before, target.object().orElseThrow());
                     assertEquals(0, buffer.readerIndex());
                 } finally {
@@ -407,18 +432,21 @@ class HostedEcsObjectTest {
     void network_sameIdReplacement_discardsOldDeferredWork() {
         var type = type(Counter.class, Counter::new);
         try (var server = new EcsObjectManager();
-                var client = new EcsObjectManager()) {
+             var client = new EcsObjectManager()) {
             var source = new HostedEcsObject();
-            source.bind(server, o -> o.attach(new Counter(), type), o -> {});
+            source.bind(server, o -> o.attach(new Counter(), type), o -> {
+            });
             var target = new HostedEcsObject();
             target.load(source.save());
-            target.bind(client, o -> fail(), o -> {});
+            target.bind(client, o -> fail(), o -> {
+            });
             var previous = target.object().orElseThrow();
             previous.defer(() -> fail("Old attachment work must be discarded"));
             var buffer = buffer();
             try {
                 source.writeNetwork(buffer);
-                target.readNetwork(buffer, o -> {});
+                target.readNetwork(buffer, o -> {
+                });
                 client.tickAll();
                 assertTrue(previous.isDetached());
                 assertEquals(1, target.object().orElseThrow().getSingle(type).orElseThrow().value);
@@ -438,16 +466,19 @@ class HostedEcsObjectTest {
     void network_detachCallbackFailure_stillInstallsNewComposition() {
         var type = type(BadDetach.class, BadDetach::new);
         try (var server = new EcsObjectManager();
-                var client = new EcsObjectManager()) {
+             var client = new EcsObjectManager()) {
             var source = new HostedEcsObject();
-            source.bind(server, o -> o.attach(new BadDetach(), type), o -> {});
+            source.bind(server, o -> o.attach(new BadDetach(), type), o -> {
+            });
             var target = new HostedEcsObject();
-            target.bind(client, o -> o.attach(new BadDetach(), type), o -> {});
+            target.bind(client, o -> o.attach(new BadDetach(), type), o -> {
+            });
             var previous = target.object().orElseThrow();
             var buffer = buffer();
             try {
                 source.writeNetwork(buffer);
-                assertThrows(EcsObjectException.class, () -> target.readNetwork(buffer, o -> {}));
+                assertThrows(EcsObjectException.class, () -> target.readNetwork(buffer, o -> {
+                }));
                 assertTrue(previous.isDetached());
                 assertEquals(
                         source.object().orElseThrow().id(), target.object().orElseThrow().id());
@@ -468,7 +499,8 @@ class HostedEcsObjectTest {
     void network_unregisteredComposition_rollsBackWriterIndex() {
         try (var manager = new EcsObjectManager()) {
             var host = new HostedEcsObject();
-            host.bind(manager, o -> o.attach(new Plain()), o -> {});
+            host.bind(manager, o -> o.attach(new Plain()), o -> {
+            });
             var buffer = buffer();
             try {
                 buffer.writeByte(37);
@@ -484,9 +516,9 @@ class HostedEcsObjectTest {
     /**
      * Registers a non-repeatable fixture.
      *
-     * @param cls component class
+     * @param cls     component class
      * @param factory fresh detached instances
-     * @param <C> component type
+     * @param <C>     component type
      * @return registered fixture type
      */
     private <C extends Component> ComponentType<C> type(
@@ -497,10 +529,10 @@ class HostedEcsObjectTest {
     /**
      * Registers a fixture with explicit duplicate semantics.
      *
-     * @param cls component class
+     * @param cls     component class
      * @param factory fresh detached instances
-     * @param policy duplicate policy
-     * @param <C> component type
+     * @param policy  duplicate policy
+     * @param <C>     component type
      * @return registered fixture type
      */
     private <C extends Component> ComponentType<C> type(
@@ -509,13 +541,6 @@ class HostedEcsObjectTest {
         ids.add(id);
         return ComponentRegistry.instance()
                 .register(new ComponentType<>(id, cls, policy, factory));
-    }
-
-    /**
-     * @return independently owned binary buffer, released by each test
-     */
-    private static FriendlyByteBuf buffer() {
-        return new FriendlyByteBuf(Unpooled.buffer());
     }
 
     /**
@@ -548,7 +573,8 @@ class HostedEcsObjectTest {
     /**
      * Stateless component exercises wire mode zero.
      */
-    private static final class Plain extends Component {}
+    private static final class Plain extends Component {
+    }
 
     /**
      * Tracked fields exercise wire mode two.

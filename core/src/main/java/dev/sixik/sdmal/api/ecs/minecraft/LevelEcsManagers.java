@@ -2,16 +2,11 @@ package dev.sixik.sdmal.api.ecs.minecraft;
 
 import dev.sixik.sdmal.api.ecs.EcsObject;
 import dev.sixik.sdmal.api.ecs.EcsObjectManager;
-
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 
 /**
  * Associates managers with world instances, keeping client/server and separate saves isolated. Keys
@@ -98,8 +93,8 @@ public final class LevelEcsManagers {
      *
      * @param level unloaded world, non-null
      * @return true if a manager was registered
-     * @throws IllegalStateException                        if called outside the world's owner thread; registration is
-     *                                                      retained
+     * @throws IllegalStateException                      if called outside the world's owner thread; registration is
+     *                                                    retained
      * @throws dev.sixik.sdmal.api.ecs.EcsObjectException after cleanup if a detach callback fails
      */
     public static boolean unregisterWorld(Level level) {

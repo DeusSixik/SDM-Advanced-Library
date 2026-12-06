@@ -5,13 +5,10 @@ import dev.sixik.sdmal.api.network.PacketContext;
 import dev.sixik.sdmal.api.network.Side;
 import dev.sixik.sdmal.api.network.annotations.NetworkPacket;
 import dev.sixik.sdmal.core.network.PacketRegistry;
-
 import io.netty.buffer.Unpooled;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.Bootstrap;
-
 import org.openjdk.jmh.annotations.*;
 
 import java.util.Arrays;
@@ -124,8 +121,8 @@ public class PacketBenchmark {
      * Representative small gameplay message.
      *
      * @param energy energy units
-     * @param mode operating mode
-     * @param name display label
+     * @param mode   operating mode
+     * @param name   display label
      */
     @NetworkPacket(id = "sdmal_benchmark:sample", side = Side.SERVER)
     public record Sample(long energy, int mode, String name) implements Packet {
@@ -133,6 +130,7 @@ public class PacketBenchmark {
          * @param context ignored benchmark context
          */
         @Override
-        public void handle(PacketContext context) {}
+        public void handle(PacketContext context) {
+        }
     }
 }

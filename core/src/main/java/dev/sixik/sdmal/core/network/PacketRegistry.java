@@ -5,12 +5,10 @@ import dev.sixik.sdmal.api.network.Packet;
 import dev.sixik.sdmal.api.network.Side;
 import dev.sixik.sdmal.api.network.annotations.NetworkPacket;
 import dev.sixik.sdmal.core.ecs.serialization.NetworkSerialization;
-
 import io.netty.buffer.Unpooled;
-
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import net.minecraft.network.FriendlyByteBuf;
-
 import org.jetbrains.annotations.ApiStatus;
 
 import java.io.BufferedReader;
@@ -18,7 +16,6 @@ import java.io.InputStreamReader;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
-import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import java.util.Map;
 
 /**

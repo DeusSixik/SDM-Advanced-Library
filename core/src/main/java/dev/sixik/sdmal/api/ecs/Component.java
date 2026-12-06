@@ -1,7 +1,6 @@
 package dev.sixik.sdmal.api.ecs;
 
 import dev.sixik.sdmal.api.ecs.sync.NetworkComponent;
-
 import dev.sixik.sdmal.core.ecs.serialization.NbtSerialization;
 import dev.sixik.sdmal.core.ecs.serialization.NetworkSerialization;
 import net.minecraft.nbt.CompoundTag;

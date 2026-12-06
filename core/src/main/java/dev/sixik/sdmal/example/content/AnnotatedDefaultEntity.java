@@ -1,7 +1,6 @@
 package dev.sixik.sdmal.example.content;
 
 import dev.sixik.sdmal.api.content.annotations.RegisterContent;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;

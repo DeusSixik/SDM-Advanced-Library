@@ -6,7 +6,7 @@ import dev.sixik.sdmal.api.ecs.serialization.EcsSerializer;
 import dev.sixik.sdmal.api.ecs.sync.FieldCodec;
 import dev.sixik.sdmal.api.ecs.sync.FieldCodecs;
 import dev.sixik.sdmal.core.ecs.codecs.NbtAccess;
-
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.*;
@@ -14,7 +14,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
 
 import java.lang.reflect.Type;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;

@@ -1,7 +1,6 @@
 package dev.sixik.sdmal.api.ecs.minecraft;
 
 import dev.sixik.sdmal.api.ecs.EcsObjectManager;
-
 import net.minecraft.world.level.Level;
 
 /**

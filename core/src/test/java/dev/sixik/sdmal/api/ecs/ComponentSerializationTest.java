@@ -1,22 +1,12 @@
 package dev.sixik.sdmal.api.ecs;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.codecs.ExternFieldCodecs;
-import dev.sixik.sdmal.api.ecs.sync.Field;
-import dev.sixik.sdmal.api.ecs.sync.FieldCodec;
-import dev.sixik.sdmal.api.ecs.sync.FieldCodecs;
-import dev.sixik.sdmal.api.ecs.sync.SyncException;
-import dev.sixik.sdmal.api.ecs.sync.NetworkComponent;
+import dev.sixik.sdmal.api.ecs.sync.*;
 import dev.sixik.sdmal.api.ecs.sync.NetworkComponent.DeltaTracker;
-import dev.sixik.sdmal.api.ecs.sync.TrackedField;
 import dev.sixik.sdmal.core.ecs.codecs.NbtAccess;
-
 import io.netty.buffer.Unpooled;
-
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -24,7 +14,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.ChunkPos;
-
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -33,6 +22,8 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Tests the port against each version's real Minecraft NBT and network classes.
@@ -45,6 +36,38 @@ class ComponentSerializationTest {
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+    }
+
+    /**
+     * Verifies both persistence and network representations through an independent destination.
+     *
+     * @param codec    codec being tested
+     * @param value    round-trip value
+     * @param fallback value expected for missing or malformed NBT
+     * @param <T>      codec value type
+     */
+    private static <T> void roundTrip(FieldCodec<T> codec, T value, T fallback) {
+        CompoundTag nbt = new CompoundTag();
+        assertEquals(fallback, codec.fromNbt(nbt, "field", fallback));
+        codec.toNbt(nbt, "field", value);
+        assertEquals(value, codec.fromNbt(nbt, "field", fallback));
+        FriendlyByteBuf wire = buffer();
+        try {
+            codec.toNetwork(wire, value);
+            assertEquals(value, codec.fromNetwork(wire));
+            assertEquals(0, wire.readableBytes());
+        } finally {
+            wire.release();
+        }
+    }
+
+    /**
+     * Allocates a network fixture whose reference must be released by the caller.
+     *
+     * @return empty reference-counted buffer
+     */
+    private static FriendlyByteBuf buffer() {
+        return new FriendlyByteBuf(Unpooled.buffer());
     }
 
     /**
@@ -316,7 +339,7 @@ class ComponentSerializationTest {
         assertEquals(1, tracker.known(0));
         assertEquals(-1, tracker.known(3));
         assertThrows(IllegalArgumentException.class, () -> tracker.mark(-1, 4));
-        assertThrows(IllegalArgumentException.class, () -> tracker.reset(new long[] {-1}));
+        assertThrows(IllegalArgumentException.class, () -> tracker.reset(new long[]{-1}));
     }
 
     /**
@@ -403,38 +426,6 @@ class ComponentSerializationTest {
     }
 
     /**
-     * Verifies both persistence and network representations through an independent destination.
-     *
-     * @param codec codec being tested
-     * @param value round-trip value
-     * @param fallback value expected for missing or malformed NBT
-     * @param <T> codec value type
-     */
-    private static <T> void roundTrip(FieldCodec<T> codec, T value, T fallback) {
-        CompoundTag nbt = new CompoundTag();
-        assertEquals(fallback, codec.fromNbt(nbt, "field", fallback));
-        codec.toNbt(nbt, "field", value);
-        assertEquals(value, codec.fromNbt(nbt, "field", fallback));
-        FriendlyByteBuf wire = buffer();
-        try {
-            codec.toNetwork(wire, value);
-            assertEquals(value, codec.fromNetwork(wire));
-            assertEquals(0, wire.readableBytes());
-        } finally {
-            wire.release();
-        }
-    }
-
-    /**
-     * Allocates a network fixture whose reference must be released by the caller.
-     *
-     * @return empty reference-counted buffer
-     */
-    private static FriendlyByteBuf buffer() {
-        return new FriendlyByteBuf(Unpooled.buffer());
-    }
-
-    /**
      * Component containing both synchronized and NBT-only fields.
      */
     private static class Example extends NetworkComponent {
@@ -499,6 +490,11 @@ class ComponentSerializationTest {
         final AtomicBoolean mutate = new AtomicBoolean(true);
 
         /**
+         * Changes live state after the writer has captured its snapshot.
+         */
+        void changeDuringWrite() {
+            count.set(20);
+        }        /**
          * Field whose codec invokes the mutation while serializing its captured old value.
          */
         final TrackedField<Integer> count =
@@ -518,11 +514,6 @@ class ComponentSerializationTest {
                                 .build(),
                         0);
 
-        /**
-         * Changes live state after the writer has captured its snapshot.
-         */
-        void changeDuringWrite() {
-            count.set(20);
-        }
+
     }
 }

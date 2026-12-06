@@ -1,14 +1,13 @@
 package dev.sixik.sdmal.example.ecs.multiblock;
 
-import dev.sixik.sdmal.api.ecs.SnapshotTickableComponent;
 import dev.sixik.sdmal.api.ecs.EcsContext;
+import dev.sixik.sdmal.api.ecs.SnapshotTickableComponent;
 import dev.sixik.sdmal.api.ecs.annotations.EcsComponent;
 import dev.sixik.sdmal.api.ecs.annotations.EcsNoTickSkip;
 import dev.sixik.sdmal.api.ecs.annotations.EcsPersist;
 import dev.sixik.sdmal.api.ecs.annotations.EcsSync;
 import dev.sixik.sdmal.api.ecs.minecraft.blockentity.BlockEntityComponent;
 import dev.sixik.sdmal.api.ecs.minecraft.blockentity.RenderStateComponent;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
@@ -22,7 +21,7 @@ import net.minecraft.world.level.Level;
 public final class MultiblockGeneratorComponent
         extends RenderStateComponent<MultiblockGeneratorComponent.View>
         implements SnapshotTickableComponent<
-                MultiblockGeneratorComponent.Frame, MultiblockGeneratorComponent.Frame> {
+        MultiblockGeneratorComponent.Frame, MultiblockGeneratorComponent.Frame> {
     /**
      * Maximum stored energy in example units.
      */
@@ -32,20 +31,25 @@ public final class MultiblockGeneratorComponent
      * Energy produced per active, formed tick; no catch-up occurs while unavailable.
      */
     public static final int ENERGY_PER_TICK = 10;
-
+    /**
+     * Exclusive frame reused only after the scheduler's phase barrier.
+     */
+    private final Frame frame = new Frame();
+    /**
+     * Owner-thread cursor used by capture and commit validation, never exposed to workers.
+     */
+    private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
     /**
      * Stored energy in [0,CAPACITY], retained independently of formation.
      */
     @EcsPersist("energy")
     @EcsSync
     private int energy;
-
     /**
      * Latest owner-thread formation result, synchronized but intentionally not persisted.
      */
     @EcsSync("status")
     private MultiblockStatus status = MultiblockStatus.CHECKING;
-
     /**
      * Latest nine-bit match mask, synchronized for progress and first-missing-part diagnostics.
      */
@@ -53,19 +57,10 @@ public final class MultiblockGeneratorComponent
     private int matchedMask;
 
     /**
-     * Exclusive frame reused only after the scheduler's phase barrier.
-     */
-    private final Frame frame = new Frame();
-
-    /**
-     * Owner-thread cursor used by capture and commit validation, never exposed to workers.
-     */
-    private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-
-    /**
      * Creates an empty controller component without accessing a Minecraft world.
      */
-    public MultiblockGeneratorComponent() {}
+    public MultiblockGeneratorComponent() {
+    }
 
     /**
      * Captures formation and energy on the world thread without retaining a Level or live component
@@ -85,7 +80,7 @@ public final class MultiblockGeneratorComponent
     /**
      * Calculates production without reading live fields, world objects or neighboring components.
      *
-     * @param input independent frame owned by this dispatch
+     * @param input   independent frame owned by this dispatch
      * @param context restricted worker context
      * @return the same frame with its nextEnergy result populated
      */
@@ -103,7 +98,7 @@ public final class MultiblockGeneratorComponent
      * Revalidates formed structures before production commit, then publishes dirty/network/render
      * state.
      *
-     * @param result completed independent frame
+     * @param result  completed independent frame
      * @param context owner-thread application context
      */
     @Override
@@ -139,7 +134,7 @@ public final class MultiblockGeneratorComponent
     /**
      * Samples world state after checking all required chunks and bounds.
      *
-     * @param level owner-thread world
+     * @param level  owner-thread world
      * @param origin immutable controller coordinate
      * @param target reusable frame receiving status/mask only; energy fields remain untouched
      */
@@ -182,14 +177,15 @@ public final class MultiblockGeneratorComponent
         /**
          * Creates a frame for one component or benchmark fixture.
          */
-        public Frame() {}
+        public Frame() {
+        }
     }
 
     /**
      * Immutable rendering/diagnostic projection, without Level or mutable component references.
      *
-     * @param energy committed stored energy
-     * @param status latest formation result
+     * @param energy      committed stored energy
+     * @param status      latest formation result
      * @param matchedMask matched required parts in the lowest nine bits
      */
     public record View(int energy, MultiblockStatus status, int matchedMask) {

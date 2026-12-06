@@ -1,7 +1,5 @@
 package dev.sixik.sdmal.core.ecs.serialization;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.Component;
 import dev.sixik.sdmal.api.ecs.ComponentRegistry;
 import dev.sixik.sdmal.api.ecs.ComponentType;
@@ -16,9 +14,7 @@ import dev.sixik.sdmal.api.ecs.serialization.EcsSerializationException;
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializer;
 import dev.sixik.sdmal.api.ecs.serialization.TypeRef;
 import dev.sixik.sdmal.api.ecs.sync.FieldCodec;
-
 import io.netty.buffer.Unpooled;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -27,22 +23,17 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.ChunkPos;
-
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Exercises native binary layouts, independent capability registries and atomic framed component
@@ -56,6 +47,50 @@ class EcsNetworkSerializersTest {
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+    }
+
+    /**
+     * @return distinct invalid binary schema declarations
+     */
+    private static List<Class<? extends Component>> invalidComponents() {
+        return List.of(
+                NoKey.class,
+                StaticField.class,
+                FinalField.class,
+                DuplicateKey.class,
+                Raw.class,
+                Wildcard.class,
+                MissingSync.class,
+                WrongOverride.class,
+                UnknownType.class,
+                RecursiveComponent.class);
+    }
+
+    /**
+     * Checks native round-trip equality; the float fixtures are exactly representable binary
+     * values.
+     *
+     * @param type  concrete class
+     * @param value expected value
+     * @param <T>   value type
+     */
+    private static <T> void roundTrip(Class<T> type, T value) {
+        var serializer = NetworkSerialization.serializer(type);
+        FriendlyByteBuf buffer = buffer();
+        try {
+            serializer.write(buffer, value);
+            assertEquals(value, serializer.read(buffer));
+            assertEquals(0, buffer.readableBytes());
+        } finally {
+            buffer.release();
+        }
+    }
+
+    /**
+     * @return caller-owned native buffer with a reusable initial capacity
+     */
+    private static FriendlyByteBuf buffer() {
+        return new FriendlyByteBuf(Unpooled.buffer(256));
     }
 
     /**
@@ -142,8 +177,10 @@ class EcsNetworkSerializersTest {
             target.batteries.add(new Battery(0, 1));
             assertEquals(2, source.batteries.size());
             assertNotSame(
-                    NetworkSerialization.serializer(new TypeRef<List<UUID>>() {}),
-                    NetworkSerialization.serializer(new TypeRef<List<String>>() {}));
+                    NetworkSerialization.serializer(new TypeRef<List<UUID>>() {
+                    }),
+                    NetworkSerialization.serializer(new TypeRef<List<String>>() {
+                    }));
         } finally {
             buffer.release();
         }
@@ -355,14 +392,16 @@ class EcsNetworkSerializersTest {
      */
     @Test
     void custom_genericAdapterRegistration_doesNotEraseArguments() {
-        var token = new TypeRef<Envelope<UUID>>() {};
+        var token = new TypeRef<Envelope<UUID>>() {
+        };
         NetworkSerialization.register(
                 token,
                 EcsNetworkBuiltins.of(
                         "test:uuid-envelope/v1",
                         (buffer, value) -> buffer.writeUUID(value.value()),
                         buffer -> new Envelope<>(buffer.readUUID())));
-        var serializer = NetworkSerialization.serializer(new TypeRef<Envelope<UUID>>() {});
+        var serializer = NetworkSerialization.serializer(new TypeRef<Envelope<UUID>>() {
+        });
         var value = new Envelope<>(UUID.randomUUID());
         FriendlyByteBuf buffer = buffer();
         try {
@@ -373,7 +412,8 @@ class EcsNetworkSerializersTest {
         }
         assertThrows(
                 EcsSerializationException.class,
-                () -> NetworkSerialization.serializer(new TypeRef<Envelope<String>>() {}));
+                () -> NetworkSerialization.serializer(new TypeRef<Envelope<String>>() {
+                }));
     }
 
     /**
@@ -434,23 +474,6 @@ class EcsNetworkSerializersTest {
                         EcsSerializationException.class,
                         () -> NetworkSerialization.validateComponent(type));
         assertTrue(error.getMessage().contains(type.getName()));
-    }
-
-    /**
-     * @return distinct invalid binary schema declarations
-     */
-    private static List<Class<? extends Component>> invalidComponents() {
-        return List.of(
-                NoKey.class,
-                StaticField.class,
-                FinalField.class,
-                DuplicateKey.class,
-                Raw.class,
-                Wildcard.class,
-                MissingSync.class,
-                WrongOverride.class,
-                UnknownType.class,
-                RecursiveComponent.class);
     }
 
     /**
@@ -516,8 +539,10 @@ class EcsNetworkSerializersTest {
      */
     @Test
     void collections_badCountsAndDuplicates_reject() {
-        var list = NetworkSerialization.serializer(new TypeRef<List<Integer>>() {});
-        var map = NetworkSerialization.serializer(new TypeRef<Map<String, Integer>>() {});
+        var list = NetworkSerialization.serializer(new TypeRef<List<Integer>>() {
+        });
+        var map = NetworkSerialization.serializer(new TypeRef<Map<String, Integer>>() {
+        });
         FriendlyByteBuf buffer = buffer();
         try {
             buffer.writeVarInt(65_537);
@@ -571,16 +596,16 @@ class EcsNetworkSerializersTest {
             assertEquals(identifier, codec.read(buffer));
             buffer.clear();
             var ints = NetworkSerialization.serializer(int[].class);
-            ints.write(buffer, new int[] {1, -1});
-            assertArrayEquals(new int[] {1, -1}, ints.read(buffer));
+            ints.write(buffer, new int[]{1, -1});
+            assertArrayEquals(new int[]{1, -1}, ints.read(buffer));
             buffer.clear();
             var bytes = NetworkSerialization.serializer(byte[].class);
-            bytes.write(buffer, new byte[] {-1, 0});
-            assertArrayEquals(new byte[] {-1, 0}, bytes.read(buffer));
+            bytes.write(buffer, new byte[]{-1, 0});
+            assertArrayEquals(new byte[]{-1, 0}, bytes.read(buffer));
             buffer.clear();
             var longs = NetworkSerialization.serializer(long[].class);
-            longs.write(buffer, new long[] {Long.MIN_VALUE});
-            assertArrayEquals(new long[] {Long.MIN_VALUE}, longs.read(buffer));
+            longs.write(buffer, new long[]{Long.MIN_VALUE});
+            assertArrayEquals(new long[]{Long.MIN_VALUE}, longs.read(buffer));
         } finally {
             buffer.release();
         }
@@ -649,30 +674,13 @@ class EcsNetworkSerializersTest {
     }
 
     /**
-     * Checks native round-trip equality; the float fixtures are exactly representable binary
-     * values.
-     *
-     * @param type concrete class
-     * @param value expected value
-     * @param <T> value type
+     * Enum-name encoding fixture.
      */
-    private static <T> void roundTrip(Class<T> type, T value) {
-        var serializer = NetworkSerialization.serializer(type);
-        FriendlyByteBuf buffer = buffer();
-        try {
-            serializer.write(buffer, value);
-            assertEquals(value, serializer.read(buffer));
-            assertEquals(0, buffer.readableBytes());
-        } finally {
-            buffer.release();
-        }
-    }
-
-    /**
-     * @return caller-owned native buffer with a reusable initial capacity
-     */
-    private static FriendlyByteBuf buffer() {
-        return new FriendlyByteBuf(Unpooled.buffer(256));
+    private enum State {
+        /**
+         * Running value.
+         */
+        RUNNING
     }
 
     /**
@@ -724,7 +732,7 @@ class EcsNetworkSerializersTest {
     /**
      * Validated custom data whose stable NBT keys are reused for native record layout.
      *
-     * @param stored units in [0, capacity]
+     * @param stored   units in [0, capacity]
      * @param capacity maximum units
      */
     @EcsData
@@ -732,7 +740,7 @@ class EcsNetworkSerializersTest {
         /**
          * Validates reconstructed state.
          *
-         * @param stored stored units
+         * @param stored   stored units
          * @param capacity maximum units
          */
         private Battery {
@@ -745,10 +753,11 @@ class EcsNetworkSerializersTest {
      * Generic nested record fixture.
      *
      * @param value exact nested value
-     * @param <T> concrete nested type
+     * @param <T>   concrete nested type
      */
     @EcsData
-    private record Box<T>(@EcsPersist("value") T value) {}
+    private record Box<T>(@EcsPersist("value") T value) {
+    }
 
     /**
      * Network-only record does not require persistence annotations.
@@ -756,7 +765,8 @@ class EcsNetworkSerializersTest {
      * @param value wire integer
      */
     @EcsData
-    private record WireData(@EcsSync("value") int value) {}
+    private record WireData(@EcsSync("value") int value) {
+    }
 
     /**
      * Nested binary structures fixture.
@@ -860,7 +870,8 @@ class EcsNetworkSerializersTest {
      *
      * @param value payload
      */
-    private record External(int value) {}
+    private record External(int value) {
+    }
 
     /**
      * Proves the network capability never invokes persistence methods.
@@ -893,7 +904,7 @@ class EcsNetworkSerializersTest {
          * Writes a raw integer.
          *
          * @param buffer destination
-         * @param value external value
+         * @param value  external value
          */
         @Override
         public void write(FriendlyByteBuf buffer, External value) {
@@ -937,7 +948,8 @@ class EcsNetworkSerializersTest {
      *
      * @param value integer payload
      */
-    private record OnlyWire(int value) {}
+    private record OnlyWire(int value) {
+    }
 
     /**
      * Network-only adapter requiring no persistence implementation.
@@ -947,7 +959,7 @@ class EcsNetworkSerializersTest {
          * Writes a raw integer.
          *
          * @param buffer destination
-         * @param value payload
+         * @param value  payload
          */
         @Override
         public void write(FriendlyByteBuf buffer, OnlyWire value) {
@@ -981,13 +993,14 @@ class EcsNetworkSerializersTest {
         /**
          * Creates a stateless annotation adapter.
          */
-        public CompactAdapter() {}
+        public CompactAdapter() {
+        }
 
         /**
          * Writes a variable integer.
          *
          * @param buffer destination
-         * @param value payload
+         * @param value  payload
          */
         @Override
         public void write(FriendlyByteBuf buffer, OnlyWire value) {
@@ -1037,7 +1050,8 @@ class EcsNetworkSerializersTest {
      *
      * @param value integer payload
      */
-    private record Late(int value) {}
+    private record Late(int value) {
+    }
 
     /**
      * Retryable native schema fixture.
@@ -1074,13 +1088,14 @@ class EcsNetworkSerializersTest {
         /**
          * Creates the failing fixture adapter.
          */
-        public FailingAdapter() {}
+        public FailingAdapter() {
+        }
 
         /**
          * Writes a partial value and then rejects it.
          *
          * @param buffer destination
-         * @param value fixture integer
+         * @param value  fixture integer
          */
         @Override
         public void write(FriendlyByteBuf buffer, Integer value) {
@@ -1121,27 +1136,19 @@ class EcsNetworkSerializersTest {
     }
 
     /**
-     * Enum-name encoding fixture.
-     */
-    private enum State {
-        /**
-         * Running value.
-         */
-        RUNNING
-    }
-
-    /**
      * Generic external type without EcsData opt-in.
      *
      * @param value typed payload
-     * @param <T> concrete payload type
+     * @param <T>   concrete payload type
      */
-    private record Envelope<T>(T value) {}
+    private record Envelope<T>(T value) {
+    }
 
     /**
      * Invalid adapter value fixture.
      */
-    private record Invalid() {}
+    private record Invalid() {
+    }
 
     /**
      * Adapter deliberately exceeding the complete component frame budget.
@@ -1150,13 +1157,14 @@ class EcsNetworkSerializersTest {
         /**
          * Creates the failure-injection adapter.
          */
-        public HugeAdapter() {}
+        public HugeAdapter() {
+        }
 
         /**
          * Fills a payload beyond its allowed complete frame size.
          *
          * @param buffer output buffer
-         * @param value ignored fixture value
+         * @param value  ignored fixture value
          */
         @Override
         public void write(FriendlyByteBuf buffer, Integer value) {
@@ -1202,7 +1210,8 @@ class EcsNetworkSerializersTest {
         /**
          * Invalid implicit key.
          */
-        @EcsSync private int value;
+        @EcsSync
+        private int value;
     }
 
     /**
@@ -1307,7 +1316,8 @@ class EcsNetworkSerializersTest {
      * @param next recursive value
      */
     @EcsData
-    private record Recursive(@EcsPersist("next") Recursive next) {}
+    private record Recursive(@EcsPersist("next") Recursive next) {
+    }
 
     /**
      * Recursive binary schema fixture.

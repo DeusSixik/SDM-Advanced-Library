@@ -21,10 +21,10 @@ public interface RepositoryManager extends AutoCloseable {
      * SQL and MongoDB implement this operation. The codec must produce a JSON object with safe
      * top-level names; opaque NBT/component codecs require a custom JSON projection instead.
      *
-     * @param name backend-safe logical repository name
+     * @param name       backend-safe logical repository name
      * @param definition application JSON-object codec and key mapping
-     * @param <K> key type
-     * @param <V> value type
+     * @param <K>        key type
+     * @param <V>        value type
      * @return repository with optimistic field updates
      * @throws UnsupportedOperationException when the backend has no field-update support
      */

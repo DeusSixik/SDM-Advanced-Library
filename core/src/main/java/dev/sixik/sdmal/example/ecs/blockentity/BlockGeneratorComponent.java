@@ -1,7 +1,7 @@
 package dev.sixik.sdmal.example.ecs.blockentity;
 
-import dev.sixik.sdmal.api.ecs.SnapshotTickableComponent;
 import dev.sixik.sdmal.api.ecs.EcsContext;
+import dev.sixik.sdmal.api.ecs.SnapshotTickableComponent;
 import dev.sixik.sdmal.api.ecs.annotations.EcsComponent;
 import dev.sixik.sdmal.api.ecs.annotations.EcsPersist;
 import dev.sixik.sdmal.api.ecs.annotations.EcsSync;

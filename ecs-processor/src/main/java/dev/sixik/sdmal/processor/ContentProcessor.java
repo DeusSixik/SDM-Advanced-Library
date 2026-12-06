@@ -1,11 +1,5 @@
 package dev.sixik.sdmal.processor;
 
-import java.io.IOException;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.RoundEnvironment;
 import javax.annotation.processing.SupportedAnnotationTypes;
@@ -16,9 +10,15 @@ import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.type.WildcardType;
 import javax.lang.model.util.ElementFilter;
 import javax.tools.Diagnostic;
 import javax.tools.StandardLocation;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Validates typed content declarations and emits one deterministic resource index per compilation.
@@ -44,7 +44,15 @@ public final class ContentProcessor extends AbstractProcessor {
                     "net.minecraft.world.inventory.AbstractContainerMenu",
                     "net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",
                     "net.minecraft.client.renderer.entity.EntityRenderer",
-                    "net.minecraft.client.gui.screens.Screen");
+                    "net.minecraft.client.gui.screens.Screen",
+                    "net.minecraft.client.KeyMapping",
+                    "dev.sixik.sdmal.api.recipes.minecraft.RecipeContent",
+                    "dev.sixik.sdmal.api.content.CommandContent",
+                    "net.minecraft.core.particles.ParticleType",
+                    "net.minecraft.world.effect.MobEffect",
+                    "dev.sixik.sdmal.api.content.client.SpriteParticleProvider",
+                    "dev.sixik.sdmal.api.content.BlockCatalog",
+                    "dev.sixik.sdmal.api.content.ChunkGeneratorContent");
 
     /**
      * Sorted binary names and originating source elements.
@@ -130,7 +138,8 @@ public final class ContentProcessor extends AbstractProcessor {
             }
         if (kind < 0) {
             error(type, "Content must extend Item, Block, BlockEntity, Entity, AbstractContainerMenu,"
-                    + " AbstractContainerScreen, EntityRenderer or implement ContentTab");
+                    + " AbstractContainerScreen, EntityRenderer, Screen, KeyMapping, ParticleType, MobEffect,"
+                    + " SpriteParticleProvider or implement BlockCatalog, ContentTab, RecipeContent, CommandContent or ChunkGeneratorContent");
             return;
         }
         String id = value(type, "id");
@@ -142,8 +151,13 @@ public final class ContentProcessor extends AbstractProcessor {
                             + " characters");
             return;
         }
-        if (kind >= 3 && !tab.isEmpty()) {
-            error(type, "ContentTab, Entity, menus and client declarations cannot belong to a creative tab");
+        if (kind >= 3 && kind != 15 && !tab.isEmpty()) {
+            error(type, "Content without an item cannot belong to a creative tab");
+            return;
+        }
+        var openingData = openingData(type);
+        if (openingData != null && kind != 5) {
+            error(type, "@MenuOpeningData requires an annotated AbstractContainerMenu");
             return;
         }
         var properties = "net.minecraft.world.item.Item.Properties";
@@ -168,12 +182,16 @@ public final class ContentProcessor extends AbstractProcessor {
                             "net.minecraft.core.BlockPos",
                             "net.minecraft.world.level.block.state.BlockState");
                     case 3 -> hasConstructor(type);
-                    case 4 -> hasConstructor(type, "net.minecraft.world.entity.EntityType", "net.minecraft.world.level.Level");
-                    case 5 -> hasConstructor(type, "net.minecraft.world.inventory.MenuType", "int", "net.minecraft.world.entity.player.Inventory")
-                            || hasConstructor(type, "int", "net.minecraft.world.entity.player.Inventory");
+                    case 4 ->
+                            hasConstructor(type, "net.minecraft.world.entity.EntityType", "net.minecraft.world.level.Level");
+                    case 5 -> menuConstructor(type, openingData);
                     case 6 -> screenConstructor(type);
-                    case 7 -> hasConstructor(type, "net.minecraft.client.renderer.entity.EntityRendererProvider.Context");
+                    case 7 ->
+                            hasConstructor(type, "net.minecraft.client.renderer.entity.EntityRendererProvider.Context");
                     case 8 -> hasConstructor(type, "net.minecraft.network.chat.Component") || hasConstructor(type);
+                    case 9, 11, 12, 13, 15, 16 -> hasConstructor(type);
+                    case 10 -> hasConstructor(type) && typedRecipe(type);
+                    case 14 -> hasConstructor(type, "net.minecraft.client.particle.SpriteSet");
                     default -> false;
                 };
         if (!validConstructor) {
@@ -183,8 +201,11 @@ public final class ContentProcessor extends AbstractProcessor {
                             + " BlockBehaviour.Properties, (Block, Item.Properties) for BlockItem,"
                             + " (BlockEntityType, BlockPos, BlockState) for BlockEntity, or noargs for"
                             + " ContentTab; Entity(EntityType, Level), Menu(MenuType, int, Inventory)"
-                            + " or Menu(int, Inventory), Screen(ConcreteMenu, Inventory, Component),"
-                            + " EntityRenderer(EntityRendererProvider.Context), Screen(Component) or Screen()");
+                            + " or Menu(int, Inventory); @MenuOpeningData requires Menu(MenuType, int, Inventory, payload)"
+                            + " and public static openingDataCodec(); Screen(ConcreteMenu, Inventory, Component),"
+                            + " EntityRenderer(EntityRendererProvider.Context), Screen(Component), Screen(), KeyMapping(),"
+                            + " RecipeContent<ConcreteRecipe>(), CommandContent(), ParticleType(), MobEffect()"
+                            + ", BlockCatalog(), ChunkGeneratorContent() or SpriteParticleProvider(SpriteSet)");
             return;
         }
         if (kind == 4 && inherits(type, "net.minecraft.world.entity.LivingEntity") && !hasAttributes(type)) {
@@ -201,8 +222,77 @@ public final class ContentProcessor extends AbstractProcessor {
                             + previous.getQualifiedName());
             return;
         }
-        var index = kind >= 6 ? clientTypes : types;
+        var index = (kind >= 6 && kind <= 9 || kind == 14) ? clientTypes : types;
         index.put(processingEnv.getElementUtils().getBinaryName(type).toString(), type);
+    }
+
+    /**
+     * Rejects raw recipe declarations, including declarations inherited through a generic base.
+     *
+     * @param type recipe registration class
+     * @return whether the recipe argument is concrete
+     */
+    private boolean typedRecipe(TypeElement type) {
+        var declaration = supertype(type.asType(), BASES.get(10));
+        return declaration != null && declaration.getTypeArguments().size() == 1
+                && declaration.getTypeArguments().get(0) instanceof DeclaredType;
+    }
+
+    /**
+     * @param type potentially extended menu
+     * @return declared payload type, or null for an ordinary menu
+     */
+    private TypeMirror openingData(TypeElement type) {
+        for (var annotation : type.getAnnotationMirrors()) {
+            if (annotation.getAnnotationType().toString().equals("dev.sixik.sdmal.api.content.annotations.MenuOpeningData")) {
+                for (var member : annotation.getElementValues().values()) {
+                    if (member.getValue() instanceof TypeMirror payload) {
+                        return payload;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param type        menu class
+     * @param openingData declared payload type or null
+     * @return whether the menu follows its constructor and codec contract
+     */
+    private boolean menuConstructor(TypeElement type, TypeMirror openingData) {
+        String menu = "net.minecraft.world.inventory.MenuType";
+        String inventory = "net.minecraft.world.entity.player.Inventory";
+        if (openingData == null) {
+            return hasConstructor(type, menu, "int", inventory) || hasConstructor(type, "int", inventory);
+        }
+        if (openingData.getKind().isPrimitive() || !hasConstructor(type, menu, "int", inventory, openingData.toString())) {
+            return false;
+        }
+        for (var method : ElementFilter.methodsIn(type.getEnclosedElements())) {
+            if (method.getSimpleName().contentEquals("openingDataCodec") && method.getParameters().isEmpty()
+                    && method.getModifiers().containsAll(Set.of(Modifier.PUBLIC, Modifier.STATIC))
+                    && method.getReturnType() instanceof DeclaredType codec
+                    && processingEnv.getTypeUtils().erasure(codec).toString().equals("net.minecraft.network.codec.StreamCodec")
+                    && codec.getTypeArguments().size() == 2
+                    && acceptsRegistryBuffer(codec.getTypeArguments().get(0))
+                    && processingEnv.getTypeUtils().isSameType(codec.getTypeArguments().get(1), openingData)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param type stream codec's buffer parameter
+     * @return whether the codec can accept the registry-aware Fabric buffer
+     */
+    private boolean acceptsRegistryBuffer(TypeMirror type) {
+        if (type instanceof WildcardType wildcard) {
+            type = wildcard.getSuperBound();
+        }
+        var buffer = processingEnv.getElementUtils().getTypeElement("net.minecraft.network.RegistryFriendlyByteBuf");
+        return type != null && buffer != null && processingEnv.getTypeUtils().isAssignable(buffer.asType(), type);
     }
 
     /**

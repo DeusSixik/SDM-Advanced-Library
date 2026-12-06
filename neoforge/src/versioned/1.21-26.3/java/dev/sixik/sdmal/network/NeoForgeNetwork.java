@@ -9,6 +9,7 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
  * Modern NeoForge payload registration and native play transport.
@@ -44,22 +45,21 @@ public final class NeoForgeNetwork implements NetworkRuntime.Transport {
      */
     public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1")
-                .playBidirectional(
-                        NetworkPayload.TYPE,
-                        NetworkPayload.CODEC,
-                        (payload, context) -> {
-                            Side side =
-                                    context.flow() == PacketFlow.SERVERBOUND
-                                            ? Side.SERVER
-                                            : Side.CLIENT;
-                            var connection = context.connection();
-                            NetworkRuntime.receive(
-                                    payload.frame(),
-                                    side,
-                                    () -> connection.isConnected() ? context.player() : null,
-                                    context::enqueueWork,
-                                    reason -> context.disconnect(Component.literal(reason)), connection);
-                        });
+                .playBidirectional(NetworkPayload.TYPE, NetworkPayload.CODEC, NeoForgeNetwork::receive);
+    }
+
+    /**
+     * Forwards the decoded envelope to the library on its destination side.
+     *
+     * @param payload network frame received from the remote endpoint
+     * @param context NeoForge context for the connection and direction of this frame
+     */
+    public static void receive(NetworkPayload payload, IPayloadContext context) {
+        Side side = context.flow() == PacketFlow.SERVERBOUND ? Side.SERVER : Side.CLIENT;
+        var connection = context.connection();
+        NetworkRuntime.receive(payload.frame(), side,
+                () -> connection.isConnected() ? context.player() : null, context::enqueueWork,
+                reason -> context.disconnect(Component.literal(reason)), connection);
     }
 
     /**

@@ -14,14 +14,15 @@ public final class RegisteredScreens {
     /**
      * Prevents construction.
      */
-    private RegisteredScreens() {}
+    private RegisteredScreens() {
+    }
 
     /**
      * Constructs a registered standalone screen on the Minecraft client thread.
      *
-     * @param type annotated standalone screen implementation
+     * @param type  annotated standalone screen implementation
      * @param title screen title; noarg constructors supply their own title
-     * @param <S> concrete screen class
+     * @param <S>   concrete screen class
      * @return newly constructed screen
      * @throws IllegalStateException when called outside the client thread
      */
@@ -36,9 +37,9 @@ public final class RegisteredScreens {
     /**
      * Queues standalone screen creation and display on the client thread.
      *
-     * @param type annotated standalone screen implementation
+     * @param type  annotated standalone screen implementation
      * @param title non-null screen title
-     * @param <S> concrete screen class
+     * @param <S>   concrete screen class
      */
     public static <S extends Screen> void open(Class<S> type, Component title) {
         java.util.Objects.requireNonNull(type, "type");
@@ -47,7 +48,7 @@ public final class RegisteredScreens {
         client.execute(() -> {
             //? if >=26.3 {
             /*client.setScreenAndShow(create(type, title));
-            *///?} else {
+             *///?} else {
             client.setScreen(create(type, title));
             //?}
         });

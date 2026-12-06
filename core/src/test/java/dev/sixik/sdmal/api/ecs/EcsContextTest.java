@@ -1,16 +1,15 @@
 package dev.sixik.sdmal.api.ecs;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.annotations.EcsNoTickSkip;
 import dev.sixik.sdmal.impl.ecs.EcsObjectTicker;
-
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Checks fixed phase queues, inherited deadlines, lifecycle guards and compatibility with serial
@@ -56,7 +55,8 @@ class EcsContextTest {
                                         IllegalStateException.class,
                                         () ->
                                                 manager.context()
-                                                        .enqueue(TickPhase.POST, () -> {}));
+                                                        .enqueue(TickPhase.POST, () -> {
+                                                        }));
                             });
             manager.tickAll();
             assertEquals(0, manager.context().pendingCommands());
@@ -105,7 +105,8 @@ class EcsContextTest {
                         context.enqueue(TickPhase.POST, () -> trace.add("post"));
                         assertThrows(
                                 IllegalStateException.class,
-                                () -> context.enqueueRequired(TickPhase.PRE, () -> {}));
+                                () -> context.enqueueRequired(TickPhase.PRE, () -> {
+                                }));
                     });
             manager.tickAll();
             assertEquals(List.of("first", "post"), trace);
@@ -233,7 +234,8 @@ class EcsContextTest {
         manager.close();
         assertEquals(0, context.pendingCommands());
         assertThrows(
-                RejectedExecutionException.class, () -> context.enqueue(TickPhase.PRE, () -> {}));
+                RejectedExecutionException.class, () -> context.enqueue(TickPhase.PRE, () -> {
+                }));
     }
 
     /**

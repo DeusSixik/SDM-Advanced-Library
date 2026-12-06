@@ -1,39 +1,33 @@
 package dev.sixik.sdmal.core.content;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
+import dev.sixik.sdmal.api.content.BlockCatalog;
 import dev.sixik.sdmal.api.content.ContentTab;
+import dev.sixik.sdmal.api.recipes.minecraft.RecipeContent;
 import dev.sixik.sdmal.api.content.RegisteredEntityBlock;
 import dev.sixik.sdmal.api.content.annotations.RegisterContent;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
  * Exercises the real registration plans and factories with an independently controlled native
@@ -52,6 +46,25 @@ public class ContentRegistrationTest {
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+    }
+
+    /**
+     * @param types implementation fixtures
+     * @return validated registration
+     */
+    private static ContentRegistration registration(Class<?>... types) {
+        return new ContentRegistration(Arrays.asList(types));
+    }
+
+    /**
+     * @param registration validated plan
+     * @return controlled fully constructed backend
+     */
+    private static CapturingBackend build(ContentRegistration registration) {
+        var backend = new CapturingBackend();
+        registration.enlist(backend);
+        backend.construct();
+        return backend;
     }
 
     /**
@@ -290,6 +303,25 @@ public class ContentRegistrationTest {
     }
 
     /**
+     * A protected constructor on the ECS base must not prevent fallback to the subclass's public
+     * conventional constructor. Native loaders resolve this across separate mod modules.
+     */
+    @Test
+    void entity_protectedBaseConstructor_usesPublicConventionalSubclassFactory() {
+        var registration = registration(ConventionalEcsEntity.class);
+        build(registration);
+        ConventionalEcsEntity.TYPE = registration.blockEntityType("content_test:conventional_ecs");
+        try {
+            var block = registration.block("content_test:conventional_ecs");
+            var entity = registration.newBlockEntity(block, BlockPos.ZERO, block.defaultBlockState());
+            assertInstanceOf(ConventionalEcsEntity.class, entity);
+            assertSame(ConventionalEcsEntity.TYPE, entity.getType());
+        } finally {
+            ConventionalEcsEntity.TYPE = null;
+        }
+    }
+
+    /**
      * Properties supplied to a modern BlockItem retain the native block translation prefix.
      *
      * @throws ReflectiveOperationException if native name fixture internals change
@@ -351,23 +383,78 @@ public class ContentRegistrationTest {
                 IllegalStateException.class, () -> backend.blocks.get("minecraft:stone").get());
     }
 
-    /**
-     * @param types implementation fixtures
-     * @return validated registration
-     */
-    private static ContentRegistration registration(Class<?>... types) {
-        return new ContentRegistration(Arrays.asList(types));
+    /** Verifies catalog entries use normal block items and sort by the individual entry ordinal. */
+    @Test
+    void blockCatalog_expandsEntriesAndRejectsCollisions() {
+        var registration = registration(TestCatalog.class);
+        var backend = build(registration);
+        var first = registration.block("content_test:catalog_first");
+        var last = registration.block("content_test:catalog_last");
+        var firstItem = (BlockItem) registration.item("content_test:catalog_first");
+        var lastItem = (BlockItem) registration.item("content_test:catalog_last");
+        assertSame(first, firstItem.getBlock());
+        assertSame(last, lastItem.getBlock());
+        assertEquals(2, backend.blocks.size());
+        assertEquals(2, backend.items.size());
+        var order = new ArrayList<Item>();
+        registration.appendTab("content_test:catalog_tab", stack -> order.add(stack.getItem()));
+        assertEquals(List.of(firstItem, lastItem), order);
+        assertThrows(IllegalArgumentException.class, () -> registration(TestCatalog.class, ConflictingCatalogBlock.class));
     }
 
-    /**
-     * @param registration validated plan
-     * @return controlled fully constructed backend
-     */
-    private static CapturingBackend build(ContentRegistration registration) {
-        var backend = new CapturingBackend();
-        registration.enlist(backend);
-        backend.construct();
-        return backend;
+    /** Verifies independent serializer publication with and without a custom recipe type. */
+    @Test
+    void recipeContent_canReuseExistingRecipeType() {
+        var registration = registration(CustomRecipe.class, SerializerOnly.class);
+        var backend = build(registration);
+        assertEquals(3, backend.nativeEntries.size());
+        assertSame(CustomRecipe.SERIALIZER, registration.recipeSerializer("content_test:custom_recipe"));
+        assertSame(CustomRecipe.SERIALIZER, registration.recipeSerializer("content_test:serializer_only"));
+        assertEquals("content_test:custom_recipe", registration.recipeType("content_test:custom_recipe").toString());
+        assertThrows(IllegalStateException.class, () -> registration.recipeType("content_test:serializer_only"));
+    }
+
+    /** Recipe fixture registering a serializer and a custom type. */
+    @RegisterContent(id = "content_test:custom_recipe")
+    public static class CustomRecipe implements RecipeContent<ShapedRecipe> {
+        /** Serializer published by the capturing backend. */
+        static final RecipeSerializer<ShapedRecipe> SERIALIZER = mock();
+
+        /** {@inheritDoc} */
+        @Override
+        public RecipeSerializer<ShapedRecipe> serializer() {
+            return SERIALIZER;
+        }
+    }
+
+    /** Recipe fixture registering a serializer for an existing recipe type. */
+    @RegisterContent(id = "content_test:serializer_only")
+    public static class SerializerOnly extends CustomRecipe {
+        /** {@inheritDoc} */
+        @Override
+        public boolean registersRecipeType() {
+            return false;
+        }
+    }
+
+    /** Catalog with entries declared in an order different from their creative ordering. */
+    @RegisterContent(id = "content_test:catalog", tab = "content_test:catalog_tab")
+    public static class TestCatalog implements BlockCatalog {
+        /** {@inheritDoc} */
+        @Override
+        public void describe(Entries blocks) {
+            blocks.add("catalog_last", 20, Block::new);
+            blocks.add("catalog_first", 10, Block::new);
+        }
+    }
+
+    /** Explicit block that conflicts with an entry in the catalog. */
+    @RegisterContent(id = "content_test:catalog_first")
+    public static class ConflictingCatalogBlock extends Block {
+        /** @param properties keyed block properties */
+        public ConflictingCatalogBlock(Properties properties) {
+            super(properties);
+        }
     }
 
     /**
@@ -399,6 +486,15 @@ public class ContentRegistrationTest {
          */
         final Map<String, CreativeModeTab> existing = new HashMap<>();
 
+        /** Deferred factories for registry entries outside block, item, and tab lifecycles. */
+        final List<Supplier<?>> nativeEntries = new ArrayList<>();
+
+        /** {@inheritDoc} */
+        @Override
+        public <T> void nativeEntry(Registry<T> registry, String id, Supplier<T> factory) {
+            nativeEntries.add(factory);
+        }
+
         /**
          * Invokes all factories after enlistment, preserving block-before-item/type dependencies.
          */
@@ -407,10 +503,11 @@ public class ContentRegistrationTest {
             blocks.values().forEach(Supplier::get);
             items.values().forEach(Supplier::get);
             entities.values().forEach(Supplier::get);
+            nativeEntries.forEach(Supplier::get);
         }
 
         /**
-         * @param id block id
+         * @param id      block id
          * @param factory deferred constructor
          */
         @Override
@@ -419,7 +516,7 @@ public class ContentRegistrationTest {
         }
 
         /**
-         * @param id item id
+         * @param id      item id
          * @param factory deferred constructor
          */
         @Override
@@ -438,7 +535,7 @@ public class ContentRegistrationTest {
         }
 
         /**
-         * @param id type id
+         * @param id      type id
          * @param factory deferred constructor
          */
         @Override
@@ -447,7 +544,7 @@ public class ContentRegistrationTest {
         }
 
         /**
-         * @param id tab id
+         * @param id      tab id
          * @param factory deferred constructor
          */
         @Override
@@ -466,7 +563,7 @@ public class ContentRegistrationTest {
 
         /**
          * @param registration metadata
-         * @param id tab id
+         * @param id           tab id
          * @return opaque native tab identity
          */
         @Override
@@ -476,9 +573,9 @@ public class ContentRegistrationTest {
 
         /**
          * @param factory real cached content factory
-         * @param block valid native host
+         * @param block   valid native host
          * @return native
-         *     type identity dispatching to the factory
+         * type identity dispatching to the factory
          */
         @Override
         public BlockEntityType<?> createBlockEntityType(
@@ -500,9 +597,9 @@ public class ContentRegistrationTest {
     @RegisterContent(id = "content_test:auto", tab = "content_test:tab")
     public static class AutoEntity extends BlockEntity {
         /**
-         * @param type native type
+         * @param type     native type
          * @param position coordinate
-         * @param state host state
+         * @param state    host state
          */
         public AutoEntity(BlockEntityType<?> type, BlockPos position, BlockState state) {
             super(type, position, state);
@@ -515,9 +612,9 @@ public class ContentRegistrationTest {
     @RegisterContent(id = "content_test:custom", tab = "content_test:tab", ordinal = 1)
     public static class CustomEntity extends BlockEntity {
         /**
-         * @param type native type
+         * @param type     native type
          * @param position coordinate
-         * @param state host state
+         * @param state    host state
          */
         public CustomEntity(BlockEntityType<?> type, BlockPos position, BlockState state) {
             super(type, position, state);
@@ -536,10 +633,36 @@ public class ContentRegistrationTest {
 
         /**
          * @param position host coordinate
-         * @param state host state
+         * @param state    host state
          */
         public ConventionalEntity(BlockPos position, BlockState state) {
             super(TYPE, position, state);
+        }
+    }
+
+    /**
+     * Conventional ECS shell whose base declares only a protected injected-type constructor.
+     */
+    @RegisterContent(id = "content_test:conventional_ecs")
+    public static class ConventionalEcsEntity extends dev.sixik.sdmal.api.ecs.minecraft.blockentity.EcsBlockEntity {
+        /**
+         * Native type assigned after registry construction for the isolated fixture.
+         */
+        static BlockEntityType<?> TYPE;
+
+        /**
+         * @param position host coordinate
+         * @param state    host state
+         */
+        public ConventionalEcsEntity(BlockPos position, BlockState state) {
+            super(TYPE, position, state);
+        }
+
+        /**
+         * @param object new hosted composition, intentionally empty in a constructor test
+         */
+        @Override
+        protected void createComponents(dev.sixik.sdmal.api.ecs.EcsObject object) {
         }
     }
 
@@ -588,7 +711,7 @@ public class ContentRegistrationTest {
     @RegisterContent(id = "content_test:plain")
     public static class CustomBlockItem extends BlockItem {
         /**
-         * @param block native block
+         * @param block      native block
          * @param properties injected item properties
          */
         public CustomBlockItem(Block block, Item.Properties properties) {
@@ -710,7 +833,8 @@ public class ContentRegistrationTest {
      * Unsupported class hierarchy.
      */
     @RegisterContent(id = "content_test:unsupported")
-    public static class Unsupported {}
+    public static class Unsupported {
+    }
 
     /**
      * Missing properties injection constructor.
@@ -746,7 +870,8 @@ public class ContentRegistrationTest {
         /**
          * Public discovery constructor.
          */
-        public CustomTab() {}
+        public CustomTab() {
+        }
 
         /**
          * @return custom title
@@ -781,6 +906,7 @@ public class ContentRegistrationTest {
         /**
          * Public discovery constructor.
          */
-        public EmptyTab() {}
+        public EmptyTab() {
+        }
     }
 }

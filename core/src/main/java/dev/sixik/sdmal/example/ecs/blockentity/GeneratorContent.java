@@ -1,13 +1,15 @@
 package dev.sixik.sdmal.example.ecs.blockentity;
 
-import dev.sixik.sdmal.SDMAdvancedLibrary;
-import java.util.function.Supplier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+
+import java.util.function.Supplier;
+import dev.sixik.sdmal.SDMAdvancedLibrary;
+
 //? if >=1.19.3 {
 import net.minecraft.world.level.material.MapColor;
 //?} else {
@@ -30,10 +32,12 @@ public final class GeneratorContent {
     /**
      * Prevents construction of the shared content factory.
      */
-    private GeneratorContent() {}
+    private GeneratorContent() {
+    }
 
     /**
      * Creates a generator whose type is resolved only after loader registration completes.
+     *
      * @param type supplier of the registered generator block entity type
      * @return unregistered machine block
      */
@@ -42,7 +46,7 @@ public final class GeneratorContent {
         var properties = BlockBehaviour.Properties.of().mapColor(MapColor.METAL);
         //?} else {
         /*var properties = BlockBehaviour.Properties.of(Material.METAL);
-        *///?}
+         *///?}
         properties.strength(3.0f);
         //? if >=1.21.2
         //properties.setId(ResourceKey.create(Registries.BLOCK, SDMAdvancedLibrary.id(PATH)));
@@ -51,7 +55,8 @@ public final class GeneratorContent {
 
     /**
      * Creates the placeable generator item with version-appropriate registry properties.
-     * @param block registered generator block
+     *
+     * @param block     registered generator block
      * @param legacyTab creative tab for 1.19.2; ignored on later versions
      * @return unregistered block item
      */

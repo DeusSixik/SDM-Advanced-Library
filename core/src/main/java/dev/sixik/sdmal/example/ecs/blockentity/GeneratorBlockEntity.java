@@ -2,7 +2,6 @@ package dev.sixik.sdmal.example.ecs.blockentity;
 
 import dev.sixik.sdmal.api.ecs.EcsObject;
 import dev.sixik.sdmal.api.ecs.minecraft.blockentity.EcsBlockEntity;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;

@@ -27,21 +27,21 @@ public interface PatchableRepository<K, V> extends Repository<K, V> {
      * Applies a nonempty field patch atomically if the expected revision still exists.
      * The candidate must decode successfully and preserve its extracted key.
      *
-     * @param key existing record key
+     * @param key              existing record key
      * @param expectedRevision revision returned by findVersioned or the preceding patch
-     * @param patch top-level field operations
+     * @param patch            top-level field operations
      * @return locally decoded committed candidate and new revision; another writer may change it later
      * @throws RepositoryConflictException if missing, replaced, deleted, or concurrently changed
-     * @throws IllegalArgumentException for an empty patch or a changed entity key
+     * @throws IllegalArgumentException    for an empty patch or a changed entity key
      */
     RepositorySnapshot<V> patch(K key, UUID expectedRevision, RepositoryPatch patch);
 
     /**
      * Builds and applies a conditional patch. The callback executes once on the calling thread.
      *
-     * @param key existing record key
+     * @param key              existing record key
      * @param expectedRevision token for the record being edited
-     * @param changes callback collecting field changes
+     * @param changes          callback collecting field changes
      * @return committed candidate with new revision
      */
     default RepositorySnapshot<V> patch(

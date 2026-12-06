@@ -29,13 +29,15 @@ public final class AsyncEcsRepositoryExample {
     /**
      * Prevents construction.
      */
-    private AsyncEcsRepositoryExample() {}
+    private AsyncEcsRepositoryExample() {
+    }
 
     /**
      * Captures immutable shop metadata now and persists it later.
-     * @param shop live shop; invoke this method on its manager's owner thread
+     *
+     * @param shop       live shop; invoke this method on its manager's owner thread
      * @param repository open shop repository
-     * @param io application-owned executor for blocking IO
+     * @param io         application-owned executor for blocking IO
      * @return future that completes after the backend has saved, or exposes the write failure
      */
     public static CompletableFuture<Void> saveShop(
@@ -46,9 +48,10 @@ public final class AsyncEcsRepositoryExample {
 
     /**
      * Captures the full archive on the owner thread, including component persistence metadata.
-     * @param manager live ECS manager; access occurs only before submitting IO
+     *
+     * @param manager    live ECS manager; access occurs only before submitting IO
      * @param repository open archive repository using ARCHIVES
-     * @param io application-owned IO executor
+     * @param io         application-owned IO executor
      * @return persistence completion; failures remain visible to the caller
      */
     public static CompletableFuture<Void> saveArchive(
@@ -59,10 +62,11 @@ public final class AsyncEcsRepositoryExample {
 
     /**
      * Loads detached bytes/data on IO and restores ECS state on its owning game thread.
+     *
      * @param freshManager fresh, empty ECS manager created on the owner thread
-     * @param repository open archive repository using ARCHIVES
-     * @param io executor for the backend read
-     * @param owner executor that dispatches onto freshManager's creating thread, such as server::execute
+     * @param repository   open archive repository using ARCHIVES
+     * @param io           executor for the backend read
+     * @param owner        executor that dispatches onto freshManager's creating thread, such as server::execute
      * @return restoration diagnostics, empty when no archive exists; failures complete exceptionally
      */
     public static CompletableFuture<List<String>> restoreArchive(
@@ -70,7 +74,7 @@ public final class AsyncEcsRepositoryExample {
             Executor io, Executor owner) {
         return CompletableFuture.supplyAsync(() -> repository.find("main"), io)
                 .thenApplyAsync(archive -> {
-                    if (archive.isEmpty()) return ObjectArrayView.<String>of();
+                    if (archive.isEmpty()) return ObjectArrayView.of();
                     return freshManager.readNbt(archive.orElseThrow());
                 }, owner);
     }

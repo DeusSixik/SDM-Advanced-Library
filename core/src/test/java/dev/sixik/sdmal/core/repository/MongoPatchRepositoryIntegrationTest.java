@@ -1,6 +1,8 @@
 package dev.sixik.sdmal.core.repository;
 
-import dev.sixik.sdmal.api.repository.*;
+import dev.sixik.sdmal.api.repository.Repositories;
+import dev.sixik.sdmal.api.repository.RepositoryManager;
+import dev.sixik.sdmal.api.repository.RepositoryStorage;
 import dev.sixik.sdmal.internal.driver.bson.Document;
 import dev.sixik.sdmal.internal.driver.mongodb.client.MongoClients;
 import dev.sixik.sdmal.internal.driver.mongodb.client.model.changestream.ChangeStreamDocument;
@@ -41,6 +43,21 @@ class MongoPatchRepositoryIntegrationTest extends PatchRepositoryContract {
     }
 
     /**
+     * @param condition cache state awaited without assuming synchronous change streams
+     * @throws InterruptedException if interrupted during the bounded wait
+     */
+    private static void await(BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            if (condition.getAsBoolean()) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+        fail("Remote field update did not arrive within ten seconds");
+    }
+
+    /**
      * @return independent client connected to this test's database
      */
     @Override
@@ -70,7 +87,7 @@ class MongoPatchRepositoryIntegrationTest extends PatchRepositoryContract {
             repository.upsert("one", new Value("one", 7, unchanged, initial().tags(), initial().details()));
             var collection = inspector.getDatabase(database).getCollection("sdmal_fields_shops");
             try (var cursor = collection.watch().maxAwaitTime(100, TimeUnit.MILLISECONDS).cursor();
-                    var cache = new RepositoryStorage<>(repository, true)) {
+                 var cache = new RepositoryStorage<>(repository, true)) {
                 cache.load("one");
                 var before = remote.findVersioned("one").orElseThrow();
                 var result = remote.patch("one", before.revision(), p -> p.set("amount", Long.MAX_VALUE).unset("tags"));
@@ -95,20 +112,5 @@ class MongoPatchRepositoryIntegrationTest extends PatchRepositoryContract {
                 assertEquals(result, repository.findVersioned("one").orElseThrow());
             }
         }
-    }
-
-    /**
-     * @param condition cache state awaited without assuming synchronous change streams
-     * @throws InterruptedException if interrupted during the bounded wait
-     */
-    private static void await(BooleanSupplier condition) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (System.nanoTime() < deadline) {
-            if (condition.getAsBoolean()) {
-                return;
-            }
-            Thread.sleep(20);
-        }
-        fail("Remote field update did not arrive within ten seconds");
     }
 }

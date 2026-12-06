@@ -3,7 +3,6 @@ package dev.sixik.sdmal.example.content;
 import dev.sixik.sdmal.api.content.ContentTab;
 import dev.sixik.sdmal.api.content.RegisteredContent;
 import dev.sixik.sdmal.api.content.annotations.RegisterContent;
-
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 

@@ -1,13 +1,13 @@
 package dev.sixik.sdmal.api.ecs;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.processor.EcsComponentProcessor;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaFileObject;
+import javax.tools.ToolProvider;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -17,9 +17,7 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.ServiceConfigurationError;
 
-import javax.tools.DiagnosticCollector;
-import javax.tools.JavaFileObject;
-import javax.tools.ToolProvider;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Exercises real processor output through ServiceLoader and the runtime registry using separate
@@ -27,15 +25,15 @@ import javax.tools.ToolProvider;
  */
 class EcsServiceRegistrationTest {
     /**
-     * Isolated consumer build roots supplied by JUnit.
-     */
-    @TempDir Path directory;
-
-    /**
      * Component service descriptor name shared by the processor and runtime loader.
      */
     private static final String SERVICE =
             "META-INF/services/" + Component.class.getName();
+    /**
+     * Isolated consumer build roots supplied by JUnit.
+     */
+    @TempDir
+    Path directory;
 
     /**
      * Removes only registrations owned by these service-loading cases.
@@ -51,7 +49,7 @@ class EcsServiceRegistrationTest {
      * constructor.
      *
      * @throws Exception if fixture compilation, class loading or reflective counter inspection
-     *     fails
+     *                   fails
      */
     @Test
     void discover_externalConsumer_registersIdempotentlyWithoutCreatingInstances()
@@ -140,7 +138,7 @@ class EcsServiceRegistrationTest {
      * processor.
      *
      * @param name simple consumer class name
-     * @param id stable component id, permitting deliberate cross-mod collisions
+     * @param id   stable component id, permitting deliberate cross-mod collisions
      * @return compiled consumer root containing class files and its service descriptor
      * @throws Exception if source files or the compiler file manager cannot be opened
      */

@@ -1,11 +1,9 @@
 package dev.sixik.sdmal.impl.mixin.ecs;
 
 import dev.sixik.sdmal.api.ecs.minecraft.blockentity.EcsBlockEntity;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
-
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;

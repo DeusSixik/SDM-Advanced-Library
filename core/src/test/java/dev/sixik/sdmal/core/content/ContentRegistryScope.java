@@ -44,8 +44,11 @@ final class ContentRegistryScope implements AutoCloseable {
         var mapped = Class.forName("net.minecraft.core.MappedRegistry");
         var frozen = mapped.getDeclaredField("frozen");
         Field intrusive;
-        try { intrusive = mapped.getDeclaredField("unregisteredIntrusiveHolders"); }
-        catch (NoSuchFieldException legacy) { intrusive = mapped.getDeclaredField("intrusiveHolderCache"); }
+        try {
+            intrusive = mapped.getDeclaredField("unregisteredIntrusiveHolders");
+        } catch (NoSuchFieldException legacy) {
+            intrusive = mapped.getDeclaredField("intrusiveHolderCache");
+        }
         for (var name : List.of("BLOCK", "ITEM", "ENTITY_TYPE")) {
             var registry = registries.getField(name).get(null);
             replace(frozen, registry, false);
@@ -78,19 +81,7 @@ final class ContentRegistryScope implements AutoCloseable {
     }
 
     /**
-     * Supplies test defaults only on versions whose item holders require a later data-component
-     * bind phase.
-     *
-     * @param item test or vanilla item
-     * @param remember whether to restore a preexisting vanilla holder
-     * @throws ReflectiveOperationException if the native component API changes
-     */
-    private void bind(Item item, boolean remember) throws ReflectiveOperationException {
-        bind(item, remember ? this : null);
-    }
-
-    /**
-     * @param item item whose identity-only stack is used by these tests
+     * @param item  item whose identity-only stack is used by these tests
      * @param scope restoration scope for existing native holders, or null for a new temporary item
      * @throws ReflectiveOperationException if native component internals change
      */
@@ -113,6 +104,18 @@ final class ContentRegistryScope implements AutoCloseable {
                         .get(null);
         if (scope == null) components.set(holder, empty);
         else scope.replace(components, holder, empty);
+    }
+
+    /**
+     * Supplies test defaults only on versions whose item holders require a later data-component
+     * bind phase.
+     *
+     * @param item     test or vanilla item
+     * @param remember whether to restore a preexisting vanilla holder
+     * @throws ReflectiveOperationException if the native component API changes
+     */
+    private void bind(Item item, boolean remember) throws ReflectiveOperationException {
+        bind(item, remember ? this : null);
     }
 
     /**
@@ -149,7 +152,8 @@ final class ContentRegistryScope implements AutoCloseable {
      * @param field reflected native field
      * @param owner field owner
      * @param value original field
-     *     value
+     *              value
      */
-    private record SavedField(Field field, Object owner, Object value) {}
+    private record SavedField(Field field, Object owner, Object value) {
+    }
 }

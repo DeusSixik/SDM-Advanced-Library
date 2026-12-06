@@ -18,6 +18,7 @@ import java.util.Objects;
 /**
  * Persists one registered component in a versioned envelope using its existing ECS NBT contract.
  * No reflection serializer or independent component factory is introduced.
+ *
  * @param <C> exact declared component type
  */
 @ApiStatus.Internal
@@ -34,6 +35,7 @@ public final class ComponentRepositoryCodec<C extends Component> implements NbtR
 
     /**
      * Validates the declared type without creating a component or touching the global registry.
+     *
      * @param componentClass concrete component class without unbound type parameters
      * @throws IllegalArgumentException if the declared type cannot identify an exact component
      */
@@ -47,11 +49,52 @@ public final class ComponentRepositoryCodec<C extends Component> implements NbtR
     }
 
     /**
+     * Verifies that a factory or read override did not publish ownership as a side effect.
+     *
+     * @param value freshly reconstructed component
+     * @throws RepositoryException if the component is already attached
+     */
+    private static void requireDetached(Component value) {
+        if (!value.isAttached()) return;
+        throw new RepositoryException("Component factory/readNbt must return a detached component");
+    }
+
+    /**
+     * Reads the current nonnegative persisted component schema version.
+     *
+     * @param value source or newly constructed component
+     * @return current persisted schema version
+     * @throws RepositoryException if the component declares a negative version
+     */
+    private static int currentVersion(Component value) {
+        int version = value.dataVersion();
+        if (version >= 0) return version;
+        throw new RepositoryException("Negative component data version");
+    }
+
+    /**
+     * Reads strict nonnegative integer metadata across Minecraft versions.
+     *
+     * @param envelope stored envelope
+     * @param key      required metadata property
+     * @return nonnegative integer
+     * @throws RepositoryException if metadata is missing, has a wrong NBT type or is negative
+     */
+    private static int integer(CompoundTag envelope, String key) {
+        if (!(envelope.get(key) instanceof IntTag tag))
+            throw new RepositoryException("Expected component repository int: " + key);
+        int value = NbtAccess.number(tag).intValue();
+        if (value >= 0) return value;
+        throw new RepositoryException("Negative component repository metadata: " + key);
+    }
+
+    /**
      * Captures only the component's persisted payload, with no object identity or live ownership.
+     *
      * @param value exact component instance; caller coordinates detached mutable values
      * @return owned envelope containing format, type, version and data
      * @throws IllegalStateException if an attached component is accessed outside its owner thread
-     * @throws RepositoryException if the type is unregistered, invalid or cannot be serialized
+     * @throws RepositoryException   if the type is unregistered, invalid or cannot be serialized
      */
     @Override
     public CompoundTag writeNbt(C value) {
@@ -78,6 +121,7 @@ public final class ComponentRepositoryCodec<C extends Component> implements NbtR
 
     /**
      * Decodes and migrates independently owned data before returning an unpublished component.
+     *
      * @param envelope stored envelope; never mutated or retained by the codec
      * @return exact detached component created by its registered factory
      * @throws RepositoryException for an unknown format, wrong type, future schema or invalid factory
@@ -120,6 +164,7 @@ public final class ComponentRepositoryCodec<C extends Component> implements NbtR
 
     /**
      * Resolves the current exact registration without retaining descriptors after unregistration.
+     *
      * @return descriptor discovered during SDMAL setup or registered explicitly by the application
      * @throws RepositoryException if the component has not been registered
      */
@@ -130,48 +175,12 @@ public final class ComponentRepositoryCodec<C extends Component> implements NbtR
 
     /**
      * Rejects implicit subclass serialization under a different registered schema.
+     *
      * @param value instance supplied by the caller or component factory
      * @throws RepositoryException if the runtime type is not the declared class
      */
     private void requireExactType(Component value) {
         if (value.getClass() == componentClass) return;
         throw new RepositoryException("Expected exact component type: " + componentClass.getName());
-    }
-
-    /**
-     * Verifies that a factory or read override did not publish ownership as a side effect.
-     * @param value freshly reconstructed component
-     * @throws RepositoryException if the component is already attached
-     */
-    private static void requireDetached(Component value) {
-        if (!value.isAttached()) return;
-        throw new RepositoryException("Component factory/readNbt must return a detached component");
-    }
-
-    /**
-     * Reads the current nonnegative persisted component schema version.
-     * @param value source or newly constructed component
-     * @return current persisted schema version
-     * @throws RepositoryException if the component declares a negative version
-     */
-    private static int currentVersion(Component value) {
-        int version = value.dataVersion();
-        if (version >= 0) return version;
-        throw new RepositoryException("Negative component data version");
-    }
-
-    /**
-     * Reads strict nonnegative integer metadata across Minecraft versions.
-     * @param envelope stored envelope
-     * @param key required metadata property
-     * @return nonnegative integer
-     * @throws RepositoryException if metadata is missing, has a wrong NBT type or is negative
-     */
-    private static int integer(CompoundTag envelope, String key) {
-        if (!(envelope.get(key) instanceof IntTag tag))
-            throw new RepositoryException("Expected component repository int: " + key);
-        int value = NbtAccess.number(tag).intValue();
-        if (value >= 0) return value;
-        throw new RepositoryException("Negative component repository metadata: " + key);
     }
 }

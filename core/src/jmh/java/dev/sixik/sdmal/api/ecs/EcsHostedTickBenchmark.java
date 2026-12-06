@@ -1,7 +1,6 @@
 package dev.sixik.sdmal.api.ecs;
 
 import dev.sixik.sdmal.api.ecs.annotations.EcsNoThreadSafe;
-
 import org.openjdk.jmh.annotations.*;
 
 import java.util.concurrent.TimeUnit;
@@ -102,14 +101,13 @@ public class EcsHostedTickBenchmark {
     private static final class Counter extends Component
             implements SnapshotTickableComponent<int[], int[]> {
         /**
-         * Current counter value; overflow is harmless for this dispatch workload.
-         */
-        int value;
-
-        /**
          * One isolated input/result slot reused after each phase barrier.
          */
         final int[] data = new int[1];
+        /**
+         * Current counter value; overflow is harmless for this dispatch workload.
+         */
+        int value;
 
         /**
          * @param context owner context @return copied counter in the reusable slot
@@ -122,7 +120,7 @@ public class EcsHostedTickBenchmark {
 
         /**
          * @param snapshot independent slot @param context restricted compute context @return
-         *     updated slot
+         *                 updated slot
          */
         @Override
         public int[] compute(int[] snapshot, EcsContext context) {

@@ -1,16 +1,15 @@
 package dev.sixik.sdmal.api.ecs;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.annotations.EcsNoThreadSafe;
 import dev.sixik.sdmal.api.ecs.annotations.EcsNoTickSkip;
-
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Covers composition-cache invalidation, immutable projections and bounded slot reuse after
@@ -96,14 +95,19 @@ class EcsHotPathTest {
         assertEquals(List.of(first), old);
     }
 
-    /** Public entry/component views cannot reveal the raw array that dispatches live callbacks. */
-    @Test void publicSnapshots_arrayCopies_cannotCorruptOwnerComposition() {
+    /**
+     * Public entry/component views cannot reveal the raw array that dispatches live callbacks.
+     */
+    @Test
+    void publicSnapshots_arrayCopies_cannotCorruptOwnerComposition() {
         var object = new EcsObject();
         var component = object.attach(new Base());
         assertFalse(object.entries() instanceof dev.sixik.sdmal.core.utils.ObjectArrayView<?>);
         assertFalse(object.components() instanceof dev.sixik.sdmal.core.utils.ObjectArrayView<?>);
-        Object[] entriesCopy = object.entries().toArray(); entriesCopy[0] = null;
-        Object[] componentsCopy = object.components().toArray(); componentsCopy[0] = null;
+        Object[] entriesCopy = object.entries().toArray();
+        entriesCopy[0] = null;
+        Object[] componentsCopy = object.components().toArray();
+        componentsCopy[0] = null;
         assertSame(component, object.entries().get(0).component());
         assertSame(component, object.components().get(0));
         assertThrows(UnsupportedOperationException.class, () -> object.entries().clear());
@@ -213,19 +217,22 @@ class EcsHotPathTest {
     /**
      * Resource base class used by concrete subtype restriction checks.
      */
-    private static class Base extends Component {}
+    private static class Base extends Component {
+    }
 
     /**
      * Concrete type requiring owner-thread execution.
      */
     @EcsNoThreadSafe
-    private static final class OwnerOnly extends Base {}
+    private static final class OwnerOnly extends Base {
+    }
 
     /**
      * Concrete type forbidding optional budget deferral.
      */
     @EcsNoTickSkip
-    private static final class Mandatory extends Base {}
+    private static final class Mandatory extends Base {
+    }
 
     /**
      * Explicit reader counting successful commits without introducing unrelated component mutation.
@@ -247,7 +254,7 @@ class EcsHotPathTest {
         int applied;
 
         /**
-         * @param id stable id
+         * @param id       stable id
          * @param optional whether budget deferral is allowed
          */
         Reader(String id, boolean optional) {
@@ -298,7 +305,7 @@ class EcsHotPathTest {
         }
 
         /**
-         * @param input empty input
+         * @param input   empty input
          * @param context restricted context
          * @return empty result
          */
@@ -308,7 +315,7 @@ class EcsHotPathTest {
         }
 
         /**
-         * @param result empty result
+         * @param result  empty result
          * @param context owner context
          * @param manager owner manager
          */

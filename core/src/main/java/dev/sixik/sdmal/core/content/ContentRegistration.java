@@ -1,30 +1,32 @@
 package dev.sixik.sdmal.core.content;
 
+import dev.sixik.sdmal.api.content.ChunkGeneratorContent;
+import dev.sixik.sdmal.api.content.CommandContent;
 import dev.sixik.sdmal.api.content.ContentTab;
+import dev.sixik.sdmal.api.recipes.minecraft.RecipeContent;
 import dev.sixik.sdmal.api.content.RegisteredEntityBlock;
 import dev.sixik.sdmal.api.content.annotations.EntitySettings;
-import java.lang.invoke.MethodHandle;
-import java.util.Collection;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
-import java.util.Map;
-import java.util.Objects;
 import it.unimi.dsi.fastutil.objects.ObjectAVLTreeSet;
-import java.util.function.BiFunction;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.world.effect.MobEffect;
+//? if >=1.20.5 {
+/*import dev.sixik.sdmal.api.content.annotations.MenuOpeningData;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleMenuProvider;
+*///?}
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
+//? if >=1.19.3
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -32,89 +34,28 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.ApiStatus;
+
+import java.lang.invoke.MethodHandle;
+import java.util.Collection;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Coordinates validated automatic entries with the loader's native registry lifecycle.
  */
 @ApiStatus.Internal
 public final class ContentRegistration {
-    /**
-     * Native client menu factory without boxed window identifiers or loader-specific buffer types.
-     */
-    @FunctionalInterface
-    public interface MenuFactory {
-        /**
-         * @param windowId native synchronization id
-         * @param inventory local player inventory
-         * @return newly constructed menu
-         */
-        AbstractContainerMenu create(int windowId, Inventory inventory);
-    }
-    /**
-     * Loader-owned native registry operations.
-     */
-    public interface Backend {
-        /**
-         * @param id block id
-         * @param factory deferred block constructor
-         */
-        void block(String id, Supplier<Block> factory);
-        /**
-         * @param id item id
-         * @param factory deferred item constructor
-         */
-        void item(String id, Supplier<Item> factory);
-        /**
-         * @param id native block entity type id
-         * @param factory deferred type constructor
-         */
-        void blockEntity(String id, Supplier<BlockEntityType<?>> factory);
-        /**
-         * @param id world entity type id
-         * @param factory deferred native type constructor
-         */
-        default void entity(String id, Supplier<EntityType<?>> factory) {
-            throw new UnsupportedOperationException("Backend does not support EntityType");
-        }
-        /**
-         * @param id container menu type id
-         * @param factory deferred native type constructor
-         */
-        default void menu(String id, Supplier<MenuType<?>> factory) {
-            throw new UnsupportedOperationException("Backend does not support MenuType");
-        }
-        /**
-         * @param factory cached menu constructor bridge
-         * @return unregistered native menu type using the loader's public extension API
-         */
-        default MenuType<?> createMenuType(MenuFactory factory) {
-            throw new UnsupportedOperationException("Backend does not support MenuType factories");
-        }
-        /**
-         * @param id creative tab id
-         * @param factory deferred native tab constructor
-         */
-        void tab(String id, Supplier<CreativeModeTab> factory);
-        /**
-         * @param id tab identifier
-         * @return existing native tab or null
-         */
-        CreativeModeTab existingTab(String id);
-        /**
-         * @param registration source metadata
-         * @param id owned tab id
-         * @return unregistered native tab
-         */
-        CreativeModeTab createTab(ContentRegistration registration, String id);
-        /**
-         * @param factory native block entity factory
-         * @param block valid host block
-         * @return unregistered type
-         */
-        BlockEntityType<?> createBlockEntityType(BiFunction<BlockPos, BlockState, BlockEntity> factory, Block block);
-    }
     /**
      * Validated cross-mod declaration metadata.
      */
@@ -144,25 +85,40 @@ public final class ContentRegistration {
      */
     private final java.util.Set<String> ownedTabs = new it.unimi.dsi.fastutil.objects.ObjectOpenHashSet<>();
     /**
-     * Whether this plan has already been attached to a native lifecycle.
+     * Native lifecycle bridge, set when this plan is first enlisted.
      */
-    private boolean enlisted;
-
+    private Backend backend;
     /**
      * Validates all constructors before publishing any entry to native registries.
+     *
      * @param types all indexed implementation classes
      */
     public ContentRegistration(Collection<Class<?>> types) {
         plan = new ContentPlan(types);
         for (var group : plan.groups.values()) entries.put(group.id, new Entry(group));
     }
+
     /**
-     * Enlists default/custom tabs, blocks, items and block entity types with the selected loader.
+     * @param value bound native value or null
+     * @param kind  registry category
+     * @param id    requested id
+     * @param <T>   native type
+     * @return bound non-null value
+     */
+    private static <T> T bound(T value, String kind, String id) {
+        if (value == null) throw new IllegalStateException(kind + " registration has not completed: " + id);
+        return value;
+    }
+
+    /**
+     * Enlists validated common declarations with the selected loader.
+     *
      * @param backend native backend; registration order is owned by the loader
      */
+    @SuppressWarnings("unchecked")
     public void enlist(Backend backend) {
-        if (enlisted) throw new IllegalStateException("Content is already enlisted");
-        enlisted = true;
+        if (this.backend != null) throw new IllegalStateException("Content is already enlisted");
+        this.backend = Objects.requireNonNull(backend, "backend");
         var tabIds = new ObjectAVLTreeSet<>(plan.entries.keySet());
         for (var entry : entries.values()) if (entry.group.get(ContentKind.TAB) != null) tabIds.add(entry.group.id);
         for (var id : tabIds) {
@@ -179,8 +135,11 @@ public final class ContentRegistration {
             backend.tab(id, () -> {
                 NativeContent.requireVacant(ContentKind.TAB, id);
                 if (customized) {
-                    try { tabConfigurations.put(id, (ContentTab) entry.tabConstructor.invokeExact()); }
-                    catch (Throwable failure) { throw ContentConstructors.failure(id, failure); }
+                    try {
+                        tabConfigurations.put(id, (ContentTab) entry.tabConstructor.invokeExact());
+                    } catch (Throwable failure) {
+                        throw ContentConstructors.failure(id, failure);
+                    }
                 }
                 var tab = Objects.requireNonNull(backend.createTab(this, id), "Native tab");
                 tabs.put(id, tab);
@@ -204,9 +163,103 @@ public final class ContentRegistration {
             });
             if (entry.menuConstructor != null) backend.menu(id, () -> {
                 NativeContent.requireVacant(ContentKind.MENU, id);
+                //? if >=1.20.5 {
+                /*if (entry.openingData != null) {
+                    entry.openingDataCodec = construct(entry.menuCodecFactory, StreamCodec.class, id);
+                    entry.menuType = backend.createDataMenuType(entry::createDataMenu, entry.openingDataCodec);
+                    return entry.menuType;
+                }
+                *///?}
                 entry.menuType = backend.createMenuType(entry::createMenu);
                 return entry.menuType;
             });
+            enlistAdditionalContent(backend, entry);
+        }
+    }
+
+    /**
+     * Adds the common declarations that use the loader's general registry or command event.
+     *
+     * @param backend loader registration bridge
+     * @param entry validated registry group
+     */
+    private void enlistAdditionalContent(Backend backend, Entry entry) {
+        String id = entry.group.id;
+        //? if >=1.19.3 {
+        var recipes = BuiltInRegistries.RECIPE_TYPE;
+        var serializers = BuiltInRegistries.RECIPE_SERIALIZER;
+        var particles = BuiltInRegistries.PARTICLE_TYPE;
+        var effects = BuiltInRegistries.MOB_EFFECT;
+        var generators = BuiltInRegistries.CHUNK_GENERATOR;
+        //?} else {
+        /*var recipes = Registry.RECIPE_TYPE;
+        var serializers = Registry.RECIPE_SERIALIZER;
+        var particles = Registry.PARTICLE_TYPE;
+        var effects = Registry.MOB_EFFECT;
+        var generators = Registry.CHUNK_GENERATOR;
+        *///?}
+        if (entry.recipeConstructor != null) {
+            var recipe = construct(entry.recipeConstructor, RecipeContent.class, id);
+            if (recipe.registersRecipeType()) {
+                enlistNative(backend, recipes, id, () -> entry.recipeType = new RecipeType<Recipe<?>>() {
+                    @Override public String toString() { return id; }
+                });
+            }
+            enlistNative(backend, serializers, id, () -> entry.recipeSerializer = recipe.serializer());
+        }
+        if (entry.commandConstructor != null) {
+            backend.commands(construct(entry.commandConstructor, CommandContent.class, id));
+        }
+        if (entry.particleConstructor != null) {
+            enlistNative(backend, particles, id,
+                    () -> entry.particleType = construct(entry.particleConstructor, ParticleType.class, id));
+        }
+        if (entry.effectConstructor != null) {
+            enlistNative(backend, effects, id,
+                    () -> entry.mobEffect = construct(entry.effectConstructor, MobEffect.class, id));
+        }
+        if (entry.generatorConstructor != null) {
+            enlistNative(backend, generators, id, () -> {
+                var codec = construct(entry.generatorConstructor, ChunkGeneratorContent.class, id).codec();
+                //? if >=1.20.5 {
+                /*return codec;
+                *///?} else {
+                return codec.codec();
+                //?}
+            });
+        }
+    }
+
+    /**
+     * Applies the registry collision check when the loader evaluates a deferred supplier.
+     *
+     * @param backend loader registration bridge
+     * @param registry native target registry
+     * @param id planned registry id
+     * @param factory native entry constructor
+     * @param <T> registry entry base type
+     */
+    private static <T> void enlistNative(Backend backend, Registry<T> registry, String id, Supplier<? extends T> factory) {
+        backend.nativeEntry(registry, id, () -> {
+            if (registry.containsKey(NativeContent.id(id))) {
+                throw new IllegalStateException("Registry " + registry.key() + " already contains " + id);
+            }
+            return Objects.requireNonNull(factory.get(), "Content factory returned null for " + id);
+        });
+    }
+
+    /**
+     * @param constructor cached no-argument constructor or static factory
+     * @param type expected native or declaration base type
+     * @param id current registry identifier
+     * @param <T> expected result type
+     * @return constructed content or declaration
+     */
+    private static <T> T construct(MethodHandle constructor, Class<T> type, String id) {
+        try {
+            return Objects.requireNonNull(type.cast(constructor.invoke()), "Content factory returned null for " + id);
+        } catch (Throwable failure) {
+            throw ContentConstructors.failure(id, failure);
         }
     }
 
@@ -229,6 +282,7 @@ public final class ContentRegistration {
             }
         }
     }
+
     /**
      * @param entry block group
      * @return newly created unregistered block
@@ -238,13 +292,24 @@ public final class ContentRegistration {
         NativeContent.requireVacant(ContentKind.BLOCK, id);
         var properties = NativeContent.blockProperties(id);
         try {
-            Block block = entry.blockConstructor == null ? new RegisteredEntityBlock(properties)
-                    : (Block) entry.blockConstructor.invokeExact(properties);
+            Block block;
+            if (entry.group.catalogFactory != null) {
+                block = Objects.requireNonNull(entry.group.catalogFactory.apply(properties), "Catalog block " + id);
+                if (block instanceof net.minecraft.world.level.block.EntityBlock) {
+                    throw new IllegalArgumentException("A block catalog cannot create a BlockEntity host: " + id);
+                }
+            } else {
+                block = entry.blockConstructor == null ? new RegisteredEntityBlock(properties)
+                        : (Block) entry.blockConstructor.invokeExact(properties);
+            }
             entry.block = block;
             byBlock.put(block, entry);
             return block;
-        } catch (Throwable failure) { throw ContentConstructors.failure(id, failure); }
+        } catch (Throwable failure) {
+            throw ContentConstructors.failure(id, failure);
+        }
     }
+
     /**
      * @param entry item group
      * @return newly created unregistered inventory item
@@ -254,7 +319,7 @@ public final class ContentRegistration {
         NativeContent.requireVacant(ContentKind.ITEM, id);
         //? if <1.19.3 {
         /*var legacyTab = entry.group.tab.isEmpty() ? null : tab(entry.group.tab);
-        *///?} else {
+         *///?} else {
         CreativeModeTab legacyTab = null;
         //?}
         boolean blockItem = entry.itemConstructor == null || BlockItem.class.isAssignableFrom(entry.group.get(ContentKind.ITEM).type());
@@ -268,8 +333,11 @@ public final class ContentRegistration {
             entry.item = item;
             if (!entry.group.tab.isEmpty()) itemTabs.put(item, entry.group.tab);
             return item;
-        } catch (Throwable failure) { throw ContentConstructors.failure(id, failure); }
+        } catch (Throwable failure) {
+            throw ContentConstructors.failure(id, failure);
+        }
     }
+
     /**
      * @param type annotated class
      * @return validated registry id
@@ -279,21 +347,31 @@ public final class ContentRegistration {
         if (id == null) throw new IllegalStateException("Class is not indexed as content: " + type.getName());
         return id;
     }
+
     /**
      * @param id automatic block id
      * @return constructed block after its registry event
      */
-    public Block block(String id) { return bound(entry(id).block, "Block", id); }
+    public Block block(String id) {
+        return bound(entry(id).block, "Block", id);
+    }
+
     /**
      * @param id automatic item id
      * @return constructed item after its registry event
      */
-    public Item item(String id) { return bound(entry(id).item, "Item", id); }
+    public Item item(String id) {
+        return bound(entry(id).item, "Item", id);
+    }
+
     /**
      * @param id native entity type id
      * @return constructed type after its registry event
      */
-    public BlockEntityType<?> blockEntityType(String id) { return bound(entry(id).entityType, "BlockEntityType", id); }
+    public BlockEntityType<?> blockEntityType(String id) {
+        return bound(entry(id).entityType, "BlockEntityType", id);
+    }
+
     /**
      * @param id registered world entity id
      * @return bound native world entity type
@@ -301,6 +379,7 @@ public final class ContentRegistration {
     public EntityType<?> entityType(String id) {
         return bound(entry(id).worldEntityType, "EntityType", id);
     }
+
     /**
      * @param id registered container menu id
      * @return bound native menu type
@@ -308,6 +387,53 @@ public final class ContentRegistration {
     public MenuType<?> menuType(String id) {
         return bound(entry(id).menuType, "MenuType", id);
     }
+
+    /**
+     * @param id annotated particle id
+     * @return registered ParticleType
+     */
+    public ParticleType<?> particleType(String id) {
+        return bound(entry(id).particleType, "ParticleType", id);
+    }
+
+    /**
+     * Resolves the declared particle type class before the native registry is available.
+     *
+     * @param id provider's matching particle id
+     * @return concrete particle type implementation
+     */
+    public Class<?> particleClass(String id) {
+        var declaration = entry(id).group.get(ContentKind.PARTICLE);
+        if (declaration == null) {
+            throw new IllegalArgumentException("No annotated particle type for provider id " + id);
+        }
+        return declaration.type();
+    }
+
+    /**
+     * @param id annotated effect id
+     * @return registered MobEffect
+     */
+    public MobEffect mobEffect(String id) {
+        return bound(entry(id).mobEffect, "MobEffect", id);
+    }
+
+    /**
+     * @param id annotated recipe id
+     * @return registered RecipeType
+     */
+    public RecipeType<?> recipeType(String id) {
+        return bound(entry(id).recipeType, "RecipeType", id);
+    }
+
+    /**
+     * @param id annotated recipe id
+     * @return registered RecipeSerializer
+     */
+    public RecipeSerializer<?> recipeSerializer(String id) {
+        return bound(entry(id).recipeSerializer, "RecipeSerializer", id);
+    }
+
     /**
      * Resolves the declared menu class without constructing it or loading client classes.
      *
@@ -321,6 +447,7 @@ public final class ContentRegistration {
         }
         return declaration.type().asSubclass(AbstractContainerMenu.class);
     }
+
     /**
      * Resolves the declared world entity class for client renderer validation.
      *
@@ -334,31 +461,73 @@ public final class ContentRegistration {
         }
         return declaration.type().asSubclass(Entity.class);
     }
+
     /**
      * Constructs a menu for a server MenuProvider or a client open-menu packet.
      *
-     * @param id registered menu id
-     * @param windowId native container synchronization id
+     * @param id        registered menu id
+     * @param windowId  native container synchronization id
      * @param inventory player's inventory
      * @return newly constructed matching menu
      */
     public AbstractContainerMenu newMenu(String id, int windowId, Inventory inventory) {
         return entry(id).createMenu(windowId, Objects.requireNonNull(inventory, "inventory"));
     }
+
+    /**
+     * @param id annotated extended menu id
+     * @param windowId native window synchronization id
+     * @param inventory opening player's inventory
+     * @param data declared opening payload
+     * @return server or client menu constructed with the payload
+     */
+    //? if >=1.20.5 {
+    /*public AbstractContainerMenu newMenu(String id, int windowId, Inventory inventory, Object data) {
+        return entry(id).createDataMenu(windowId, Objects.requireNonNull(inventory, "inventory"), data);
+    }
+    *///?}
+
+    /**
+     * Opens the annotated menu on the server and passes the same payload to the client.
+     *
+     * @param player player receiving the menu
+     * @param id annotated extended menu id
+     * @param title title sent to the client
+     * @param data declared opening payload
+     */
+    //? if >=1.20.5 {
+    /*public void openMenu(ServerPlayer player, String id, Component title, Object data) {
+        var entry = entry(id);
+        entry.requireOpeningData(data);
+        var codec = bound(entry.openingDataCodec, "Menu opening codec", id);
+        var provider = new SimpleMenuProvider((windowId, inventory, viewer) -> entry.createDataMenu(windowId, inventory, data), title);
+        backend.openDataMenu(player, provider, data, codec);
+    }
+    *///?}
+
     /**
      * @param id native tab id
      * @return registered/created referenced tab
      */
-    public CreativeModeTab tab(String id) { return bound(tabs.get(id), "CreativeModeTab", id); }
+    public CreativeModeTab tab(String id) {
+        return bound(tabs.get(id), "CreativeModeTab", id);
+    }
+
     /**
      * @param id native tab id
      * @return whether this plan constructs the tab
      */
-    public boolean ownsTab(String id) { return ownedTabs.contains(id); }
+    public boolean ownsTab(String id) {
+        return ownedTabs.contains(id);
+    }
+
     /**
      * @return tab ids requiring ordered content append hooks
      */
-    public java.util.Set<String> referencedTabs() { return java.util.Collections.unmodifiableSet(plan.entries.keySet()); }
+    public java.util.Set<String> referencedTabs() {
+        return java.util.Collections.unmodifiableSet(plan.entries.keySet());
+    }
+
     /**
      * @param id tab id
      * @return custom or default translatable title
@@ -368,6 +537,7 @@ public final class ContentRegistration {
         var title = config == null ? null : config.title();
         return title == null ? Component.translatable("itemGroup." + id.replace(':', '.')) : title;
     }
+
     /**
      * @param id tab id
      * @return nonempty icon stack from customization or first sorted item
@@ -379,19 +549,23 @@ public final class ContentRegistration {
         var groups = plan.entries.get(id);
         return groups == null || groups.length == 0 ? Items.CHEST.getDefaultInstance() : item(groups[0].id).getDefaultInstance();
     }
+
     /**
      * Emits annotated items in ascending ordinal/id order, followed by custom tab extras.
-     * @param id target tab id
+     *
+     * @param id     target tab id
      * @param output native stack consumer
      */
     public void appendTab(String id, Consumer<ItemStack> output) {
         var groups = plan.entries.get(id);
-        if (groups != null) for (int index = 0; index < groups.length; index++) output.accept(item(groups[index].id).getDefaultInstance());
+        if (groups != null) for (int index = 0; index < groups.length; index++)
+            output.accept(item(groups[index].id).getDefaultInstance());
         var config = tabConfigurations.get(id);
         if (config != null) config.appendItems(output);
     }
+
     /**
-     * @param tab native legacy tab
+     * @param tab   native legacy tab
      * @param stack existing native stack
      * @return whether it belongs to this automatic tab group
      */
@@ -399,6 +573,7 @@ public final class ContentRegistration {
         String id = itemTabs.get(stack.getItem());
         return id != null && tabs.get(id) == tab;
     }
+
     /**
      * @param tab native legacy tab
      * @return referenced tab id, or null
@@ -407,17 +582,20 @@ public final class ContentRegistration {
         for (var entry : tabs.entrySet()) if (entry.getValue() == tab) return entry.getKey();
         return null;
     }
+
     /**
-     * @param block registered host
+     * @param block    registered host
      * @param position world coordinate
-     * @param state current state
+     * @param state    current state
      * @return new associated native entity
      */
     public BlockEntity newBlockEntity(Block block, BlockPos position, BlockState state) {
         var entry = byBlock.get(block);
-        if (entry == null || entry.entityConstructor == null) throw new IllegalStateException("No annotated BlockEntity associated with " + block);
+        if (entry == null || entry.entityConstructor == null)
+            throw new IllegalStateException("No annotated BlockEntity associated with " + block);
         return entry.createEntity(position, state);
     }
+
     /**
      * @param id indexed group identifier
      * @return known declaration group
@@ -427,17 +605,145 @@ public final class ContentRegistration {
         if (entry == null) throw new IllegalStateException("Unknown automatic content: " + id);
         return entry;
     }
+
     /**
-     * @param value bound native value or null
-     * @param kind registry category
-     * @param id requested id
-     * @param <T> native type
-     * @return bound non-null value
+     * Native client menu factory without boxed window identifiers or loader-specific buffer types.
      */
-    private static <T> T bound(T value, String kind, String id) {
-        if (value == null) throw new IllegalStateException(kind + " registration has not completed: " + id);
-        return value;
+    @FunctionalInterface
+    public interface MenuFactory {
+        /**
+         * @param windowId  native synchronization id
+         * @param inventory local player inventory
+         * @return newly constructed menu
+         */
+        AbstractContainerMenu create(int windowId, Inventory inventory);
     }
+
+    /**
+     * Constructor for an extended menu with a server-selected payload.
+     */
+    @FunctionalInterface
+    public interface DataMenuFactory {
+        /**
+         * @param windowId connection-local menu id
+         * @param inventory player's inventory
+         * @param data decoded opening payload
+         * @return newly constructed menu
+         */
+        AbstractContainerMenu create(int windowId, Inventory inventory, Object data);
+    }
+
+    /**
+     * Loader-owned native registry operations.
+     */
+    public interface Backend {
+        /**
+         * @param factory constructor accepting decoded opening data
+         * @param codec native opening codec
+         * @return unregistered menu type
+         */
+        //? if >=1.20.5 {
+        /*default MenuType<?> createDataMenuType(DataMenuFactory factory, StreamCodec<RegistryFriendlyByteBuf, Object> codec) {
+            throw new UnsupportedOperationException("Backend does not support menu opening data");
+        }
+        *///?}
+
+        /**
+         * @param player recipient of the menu
+         * @param provider server-side menu factory and title
+         * @param data server-selected opening payload
+         * @param codec opening payload codec shared with the client factory
+         */
+        //? if >=1.20.5 {
+        /*default void openDataMenu(ServerPlayer player, MenuProvider provider, Object data, StreamCodec<RegistryFriendlyByteBuf, Object> codec) {
+            throw new UnsupportedOperationException("Backend does not support menu opening data");
+        }
+        *///?}
+
+        /**
+         * @param registry target native registry
+         * @param id native entry id
+         * @param factory deferred entry constructor
+         * @param <T> registry entry base type
+         */
+        default <T> void nativeEntry(Registry<T> registry, String id, Supplier<T> factory) {
+            throw new UnsupportedOperationException("Unsupported native registry " + registry.key());
+        }
+
+        /** @param content contributor called for each new command dispatcher */
+        default void commands(CommandContent content) {
+            throw new UnsupportedOperationException("Backend does not support commands");
+        }
+
+        /**
+         * @param id      block id
+         * @param factory deferred block constructor
+         */
+        void block(String id, Supplier<Block> factory);
+
+        /**
+         * @param id      item id
+         * @param factory deferred item constructor
+         */
+        void item(String id, Supplier<Item> factory);
+
+        /**
+         * @param id      native block entity type id
+         * @param factory deferred type constructor
+         */
+        void blockEntity(String id, Supplier<BlockEntityType<?>> factory);
+
+        /**
+         * @param id      world entity type id
+         * @param factory deferred native type constructor
+         */
+        default void entity(String id, Supplier<EntityType<?>> factory) {
+            throw new UnsupportedOperationException("Backend does not support EntityType");
+        }
+
+        /**
+         * @param id      container menu type id
+         * @param factory deferred native type constructor
+         */
+        default void menu(String id, Supplier<MenuType<?>> factory) {
+            throw new UnsupportedOperationException("Backend does not support MenuType");
+        }
+
+        /**
+         * @param factory cached menu constructor bridge
+         * @return unregistered native menu type using the loader's public extension API
+         */
+        default MenuType<?> createMenuType(MenuFactory factory) {
+            throw new UnsupportedOperationException("Backend does not support MenuType factories");
+        }
+
+        /**
+         * @param id      creative tab id
+         * @param factory deferred native tab constructor
+         */
+        void tab(String id, Supplier<CreativeModeTab> factory);
+
+        /**
+         * @param id tab identifier
+         * @return existing native tab or null
+         */
+        CreativeModeTab existingTab(String id);
+
+        /**
+         * @param registration source metadata
+         * @param id           owned tab id
+         * @return unregistered native tab
+         */
+        CreativeModeTab createTab(ContentRegistration registration, String id);
+
+        /**
+         * @param factory native block entity factory
+         * @param block   valid host block
+         * @return unregistered type
+         */
+        BlockEntityType<?> createBlockEntityType(BiFunction<BlockPos, BlockState, BlockEntity> factory, Block block);
+    }
+
     /**
      * Prepared startup handles and native values for one registry id.
      */
@@ -446,6 +752,24 @@ public final class ContentRegistration {
          * Effective declaration metadata.
          */
         private final ContentPlan.Group group;
+        /** Constructor for a recipe declaration, if present. */
+        private final MethodHandle recipeConstructor;
+        /** Constructor for a command contributor, if present. */
+        private final MethodHandle commandConstructor;
+        /** Constructor for a particle type, if present. */
+        private final MethodHandle particleConstructor;
+        /** Constructor for a mob effect, if present. */
+        private final MethodHandle effectConstructor;
+        /** Constructor for a chunk generator declaration, if present. */
+        private final MethodHandle generatorConstructor;
+        /** Published recipe type for declarations that provide one. */
+        private RecipeType<?> recipeType;
+        /** Published recipe serializer. */
+        private RecipeSerializer<?> recipeSerializer;
+        /** Published particle type. */
+        private ParticleType<?> particleType;
+        /** Published mob effect. */
+        private MobEffect mobEffect;
         /**
          * Explicit block properties constructor, or null for generated blocks.
          */
@@ -470,6 +794,18 @@ public final class ContentRegistration {
          * Cached MenuType/window id/inventory constructor, or null.
          */
         private final MethodHandle menuConstructor;
+        /** Opening payload contract, present only for extended menus. */
+        //? if >=1.20.5 {
+        /*private final MenuOpeningData openingData;
+        *///?}
+        /** Static codec factory resolved during validation. */
+        //? if >=1.20.5 {
+        /*private final MethodHandle menuCodecFactory;
+        *///?}
+        /** Codec shared by the registered menu type and its server opener. */
+        //? if >=1.20.5 {
+        /*private StreamCodec<RegistryFriendlyByteBuf, Object> openingDataCodec;
+        *///?}
         /**
          * Conventional living-entity attributes builder, or null for nonliving content.
          */
@@ -498,36 +834,52 @@ public final class ContentRegistration {
          * Bound menu type used by both server and client factories.
          */
         private MenuType<?> menuType;
+
         /**
          * @param group validated metadata
          */
         private Entry(ContentPlan.Group group) {
             this.group = group;
-            blockConstructor = ContentConstructors.resolve(group, ContentKind.BLOCK);
+            blockConstructor = group.catalogFactory == null ? ContentConstructors.resolve(group, ContentKind.BLOCK) : null;
+            recipeConstructor = ContentConstructors.resolve(group, ContentKind.RECIPE);
+            commandConstructor = ContentConstructors.resolve(group, ContentKind.COMMAND);
+            particleConstructor = ContentConstructors.resolve(group, ContentKind.PARTICLE);
+            effectConstructor = ContentConstructors.resolve(group, ContentKind.EFFECT);
+            generatorConstructor = ContentConstructors.resolve(group, ContentKind.CHUNK_GENERATOR);
             itemConstructor = ContentConstructors.resolve(group, ContentKind.ITEM);
             entityConstructor = ContentConstructors.resolve(group, ContentKind.BLOCK_ENTITY);
             tabConstructor = ContentConstructors.resolve(group, ContentKind.TAB);
             worldEntityConstructor = ContentConstructors.resolve(group, ContentKind.ENTITY);
             menuConstructor = ContentConstructors.resolve(group, ContentKind.MENU);
+            //? if >=1.20.5 {
+            /*var menu = group.get(ContentKind.MENU);
+            openingData = menu == null ? null : menu.type().getDeclaredAnnotation(MenuOpeningData.class);
+            menuCodecFactory = openingData == null ? null : ContentConstructors.menuCodec(menu.type());
+            *///?}
             var worldEntity = group.get(ContentKind.ENTITY);
             attributeFactory = worldEntity == null ? null : ContentConstructors.attributes(worldEntity.type());
             entitySettings = worldEntity == null ? null : worldEntity.type().getDeclaredAnnotation(EntitySettings.class);
             NativeContent.validateEntitySettings(entitySettings);
         }
+
         /**
          * @param position world coordinate
-         * @param state block state
+         * @param state    block state
          * @return a new native entity
          */
         private BlockEntity createEntity(BlockPos position, BlockState state) {
             if (entityType == null) throw new IllegalStateException("Block entity type is not registered: " + group.id);
-            try { return (BlockEntity) entityConstructor.invokeExact((BlockEntityType) entityType, position, state); }
-            catch (Throwable failure) { throw ContentConstructors.failure(group.id, failure); }
+            try {
+                return (BlockEntity) entityConstructor.invokeExact((BlockEntityType) entityType, position, state);
+            } catch (Throwable failure) {
+                throw ContentConstructors.failure(group.id, failure);
+            }
         }
+
         /**
          * Invokes the cached world entity constructor when Minecraft spawns or loads an instance.
          *
-         * @param type exact registered native type
+         * @param type  exact registered native type
          * @param level world receiving the instance
          * @return newly created world entity
          */
@@ -538,14 +890,20 @@ public final class ContentRegistration {
                 throw ContentConstructors.failure(group.id, failure);
             }
         }
+
         /**
          * Invokes either supported menu constructor through the same injected factory shape.
          *
-         * @param windowId native synchronization id
+         * @param windowId  native synchronization id
          * @param inventory player's inventory
          * @return newly constructed menu
          */
         private AbstractContainerMenu createMenu(int windowId, Inventory inventory) {
+            //? if >=1.20.5 {
+            /*if (openingData != null) {
+                throw new IllegalArgumentException("Menu requires opening data: " + group.id);
+            }
+            *///?}
             if (menuType == null) {
                 throw new IllegalStateException("Menu type is not registered: " + group.id);
             }
@@ -555,5 +913,35 @@ public final class ContentRegistration {
                 throw ContentConstructors.failure(group.id, failure);
             }
         }
+
+        /**
+         * @param data server-selected or client-decoded payload
+         * @throws IllegalArgumentException if the payload type differs from the menu declaration
+         */
+        //? if >=1.20.5 {
+        /*private void requireOpeningData(Object data) {
+            if (openingData == null || !openingData.value().isInstance(data)) {
+                throw new IllegalArgumentException("Unexpected opening data for menu " + group.id);
+            }
+        }
+        *///?}
+
+        /**
+         * @param windowId native synchronization id
+         * @param inventory player's inventory
+         * @param data declared opening payload
+         * @return initialized extended menu
+         */
+        //? if >=1.20.5 {
+        /*private AbstractContainerMenu createDataMenu(int windowId, Inventory inventory, Object data) {
+            requireOpeningData(data);
+            if (menuType == null) throw new IllegalStateException("Menu type is not registered: " + group.id);
+            try {
+                return (AbstractContainerMenu) menuConstructor.invokeExact((MenuType) menuType, windowId, inventory, data);
+            } catch (Throwable failure) {
+                throw ContentConstructors.failure(group.id, failure);
+            }
+        }
+        *///?}
     }
 }

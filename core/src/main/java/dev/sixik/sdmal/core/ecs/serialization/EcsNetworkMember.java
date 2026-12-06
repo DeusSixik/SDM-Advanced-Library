@@ -1,7 +1,6 @@
 package dev.sixik.sdmal.core.ecs.serialization;
 
 import dev.sixik.sdmal.api.ecs.serialization.EcsNetworkSerializer;
-
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.lang.invoke.VarHandle;
@@ -66,6 +65,25 @@ record EcsNetworkMember(
     private static final int DOUBLE = 8;
 
     /**
+     * Selects a primitive format only for immutable built-in registrations without a field override.
+     * Native writes match EcsNetworkBuiltins exactly; reference fields keep null handling and adapters.
+     *
+     * @param type declared Java field type
+     * @return compact built-in format code, or zero for a reference type
+     */
+    static int primitiveKind(Class<?> type) {
+        if (type == boolean.class) return BOOLEAN;
+        if (type == byte.class) return BYTE;
+        if (type == short.class) return SHORT;
+        if (type == char.class) return CHAR;
+        if (type == int.class) return INT;
+        if (type == long.class) return LONG;
+        if (type == float.class) return FLOAT;
+        if (type == double.class) return DOUBLE;
+        return 0;
+    }
+
+    /**
      * Captures and encodes one field using the caller's state lock.
      *
      * @param owner  source instance
@@ -116,25 +134,6 @@ record EcsNetworkMember(
         } catch (Throwable failure) {
             throw SerializationFailures.at(path, failure);
         }
-    }
-
-    /**
-     * Selects a primitive format only for immutable built-in registrations without a field override.
-     * Native writes match EcsNetworkBuiltins exactly; reference fields keep null handling and adapters.
-     *
-     * @param type declared Java field type
-     * @return compact built-in format code, or zero for a reference type
-     */
-    static int primitiveKind(Class<?> type) {
-        if (type == boolean.class) return BOOLEAN;
-        if (type == byte.class) return BYTE;
-        if (type == short.class) return SHORT;
-        if (type == char.class) return CHAR;
-        if (type == int.class) return INT;
-        if (type == long.class) return LONG;
-        if (type == float.class) return FLOAT;
-        if (type == double.class) return DOUBLE;
-        return 0;
     }
 
     /**

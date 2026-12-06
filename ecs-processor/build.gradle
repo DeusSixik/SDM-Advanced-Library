@@ -1,4 +1,5 @@
 plugins { id 'java-library' }
+apply from: rootProject.file('gradle/jitpack.gradle')
 
 group = mod_group_id
 version = mod_version
@@ -19,9 +20,4 @@ tasks.withType(Jar).configureEach {
     preserveFileTimestamps = false
     reproducibleFileOrder = true
 }
-tasks.register('buildAndCollect', Copy) {
-    group = 'build'
-    dependsOn tasks.named('build')
-    from tasks.named('jar'), tasks.named('sourcesJar')
-    into rootProject.layout.buildDirectory.dir("libs/${mod_version}")
-}
+registerPublishedArtifacts('sdmal-ecs-processor', tasks.named('jar'), tasks.named('sourcesJar'))

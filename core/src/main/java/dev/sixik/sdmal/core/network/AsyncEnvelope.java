@@ -1,10 +1,9 @@
 package dev.sixik.sdmal.core.network;
 
 import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.Objects;
-
-import net.minecraft.network.FriendlyByteBuf;
 
 /**
  * Internal logical frame for requests and responses, fragmented by NetworkRuntime when needed.
@@ -111,6 +110,15 @@ final class AsyncEnvelope {
     }
 
     /**
+     * @param buffer source @return strict zero/one flag
+     */
+    private static boolean flag(FriendlyByteBuf buffer) {
+        int value = buffer.readUnsignedByte();
+        if (value > 1) throw new IllegalArgumentException("Invalid async boolean flag");
+        return value == 1;
+    }
+
+    /**
      * Parsed immutable envelope.
      */
     record Decoded(long id, boolean request, String subject, boolean success, String error, byte[] frame, int offset,
@@ -121,14 +129,5 @@ final class AsyncEnvelope {
         FriendlyByteBuf body() {
             return new FriendlyByteBuf(Unpooled.wrappedBuffer(frame, offset, length));
         }
-    }
-
-    /**
-     * @param buffer source @return strict zero/one flag
-     */
-    private static boolean flag(FriendlyByteBuf buffer) {
-        int value = buffer.readUnsignedByte();
-        if (value > 1) throw new IllegalArgumentException("Invalid async boolean flag");
-        return value == 1;
     }
 }

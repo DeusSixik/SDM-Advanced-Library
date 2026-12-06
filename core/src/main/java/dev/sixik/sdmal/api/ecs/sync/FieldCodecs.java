@@ -1,24 +1,8 @@
 package dev.sixik.sdmal.api.ecs.sync;
 
 import dev.sixik.sdmal.core.ecs.codecs.NbtAccess;
-
-import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectList;
-import it.unimi.dsi.fastutil.objects.ObjectLists;
-
-import net.minecraft.nbt.ByteTag;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.DoubleTag;
-import net.minecraft.nbt.FloatTag;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.LongTag;
-import net.minecraft.nbt.NumericTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
+import it.unimi.dsi.fastutil.objects.*;
+import net.minecraft.nbt.*;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.Objects;
@@ -579,35 +563,6 @@ public final class FieldCodecs {
                 .copy(copier == null ? value -> value : copier)
                 .equality(equality == null ? Objects::equals : equality)
                 .build();
-    }
-
-    /**
-     * Writes fields of a nested object into a compound.
-     */
-    @FunctionalInterface
-    public interface CompoundFieldWriter<Value> {
-        /**
-         * Encodes one value using the declared representation.
-         *
-         * @param nbt   source or destination NBT compound, non-null
-         * @param value field value; null handling is defined by the codec
-         */
-        void write(CompoundTag nbt, Value value);
-    }
-
-    /**
-     * Reads a nested object from a compound; {@code defaultValue} is the field default.
-     */
-    @FunctionalInterface
-    public interface CompoundFieldReader<Value> {
-        /**
-         * Decodes one value using the declared representation.
-         *
-         * @param nbt          source or destination NBT compound, non-null
-         * @param defaultValue fallback for missing data, possibly null
-         * @return decoded field value; null handling follows the codec contract
-         */
-        Value read(CompoundTag nbt, Value defaultValue);
     }
 
     /**
@@ -1478,5 +1433,34 @@ public final class FieldCodecs {
         public String schemaName() {
             return "compound";
         }
+    }
+
+    /**
+     * Writes fields of a nested object into a compound.
+     */
+    @FunctionalInterface
+    public interface CompoundFieldWriter<Value> {
+        /**
+         * Encodes one value using the declared representation.
+         *
+         * @param nbt   source or destination NBT compound, non-null
+         * @param value field value; null handling is defined by the codec
+         */
+        void write(CompoundTag nbt, Value value);
+    }
+
+    /**
+     * Reads a nested object from a compound; {@code defaultValue} is the field default.
+     */
+    @FunctionalInterface
+    public interface CompoundFieldReader<Value> {
+        /**
+         * Decodes one value using the declared representation.
+         *
+         * @param nbt          source or destination NBT compound, non-null
+         * @param defaultValue fallback for missing data, possibly null
+         * @return decoded field value; null handling follows the codec contract
+         */
+        Value read(CompoundTag nbt, Value defaultValue);
     }
 }

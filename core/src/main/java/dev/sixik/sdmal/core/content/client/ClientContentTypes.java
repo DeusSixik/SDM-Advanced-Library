@@ -14,18 +14,19 @@ final class ClientContentTypes {
     /**
      * Prevents construction.
      */
-    private ClientContentTypes() {}
+    private ClientContentTypes() {
+    }
 
     /**
      * Checks the first generic parameter of a client base class against the registered common type.
      *
      * @param implementation concrete client factory class
-     * @param base AbstractContainerScreen or EntityRenderer
-     * @param actual registered menu or entity implementation
+     * @param base           AbstractContainerScreen or EntityRenderer
+     * @param actual         registered menu or entity implementation
      */
     static void requireCompatible(Class<?> implementation, Class<?> base, Class<?> actual) {
         Map<TypeVariable<?>, Type> bindings = new Object2ObjectOpenHashMap<>();
-        for (Type current = implementation; current != null;) {
+        for (Type current = implementation; current != null; ) {
             Class<?> raw;
             if (current instanceof ParameterizedType parameterized) {
                 raw = (Class<?>) parameterized.getRawType();
@@ -55,7 +56,7 @@ final class ClientContentTypes {
     /**
      * Substitutes inherited type variables while avoiding self-referential bounds.
      *
-     * @param source reflected generic argument
+     * @param source   reflected generic argument
      * @param bindings already resolved superclass mappings
      * @return resolved class/type or original unresolved variable
      */

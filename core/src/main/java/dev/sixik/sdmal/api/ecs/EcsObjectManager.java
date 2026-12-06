@@ -1,21 +1,13 @@
 package dev.sixik.sdmal.api.ecs;
 
 import dev.sixik.sdmal.core.utils.ObjectArrayView;
-
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 
 import java.lang.ref.WeakReference;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -49,12 +41,111 @@ public final class EcsObjectManager implements AutoCloseable {
      * Registration order, mutated only on ownerThread.
      */
     private final List<EcsObject> ordered = new ObjectArrayList<>();
-
+    /**
+     * Structural observers in subscription order.
+     */
+    private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
+    /**
+     * Bounded FIFO shared by submitting threads and the world tick thread.
+     */
+    private final ArrayBlockingQueue<Runnable> commands = new ArrayBlockingQueue<>(4096);
+    /**
+     * Serializes command submission with close so commands cannot survive shutdown.
+     */
+    private final Object commandLock = new Object();
+    /**
+     * Thread authorized to tick, mutate and close this manager.
+     */
+    private final Thread ownerThread = Thread.currentThread();
+    /**
+     * Per-world phase scheduler and bounded command context, allocated once per manager.
+     */
+    private final EcsScheduler scheduler = new EcsScheduler(this);
     /**
      * Owner-thread revision of membership and component composition, independent of the tick
      * sequence.
      */
     private long structureVersion;
+    /**
+     * Immutable membership snapshot, including sleeping objects.
+     */
+    private volatile EcsObject[] membership = new EcsObject[0];
+    /**
+     * Immutable dispatch snapshot excluding sleeping objects.
+     */
+    private volatile EcsObject[] active = new EcsObject[0];
+    /**
+     * Last issued tick sequence, initially zero.
+     */
+    private volatile long tickCounter;
+    /**
+     * Consecutive failed manager ticks; zero after success.
+     */
+    private volatile long consecutiveTickFailures;
+    /**
+     * Maximum commands attempted per tick, positive.
+     */
+    private int commandBudget = DEFAULT_COMMAND_BUDGET;
+    /**
+     * Prevents recursive manager ticks. Accessed only on ownerThread.
+     */
+    private boolean ticking;
+    /**
+     * Permanent closed state, visible to submitters and readers.
+     */
+    private volatile boolean closed;
+    /**
+     * Archive templates and reserved UUIDs of unresolved objects; accessed only on ownerThread.
+     */
+    private EcsObjectArchive archive = EcsObjectArchive.empty();
+    /**
+     * Prevents replacing an already loaded archive, including one containing only unresolved
+     * records.
+     */
+    private boolean archiveLoaded;
+    /**
+     * Prevents ticking or capturing partially completed restoration callbacks on the owner thread.
+     */
+    private boolean restoring;
+    /**
+     * Weak world binding; the manager registry must never keep a weak world key alive through its
+     * value.
+     */
+    private WeakReference<Level> world;
+    /**
+     * Recoverable failures accumulated across the three phases and legacy object ticks.
+     */
+    private List<Throwable> tickFailures;
+    /**
+     * Whether NORMAL has already been attempted in the current tick.
+     */
+    private boolean normalComplete;
+    /**
+     * Guards public phase boundaries while a system/command callback is being dispatched.
+     */
+    private boolean phaseDispatching;
+    /**
+     * Prevents an ordinary legacy callback from recursively completing the current tick.
+     */
+    private boolean endingTick;
+    /**
+     * Legacy component currently executing on the owner thread, or null outside its callback.
+     */
+    private Component tickingComponent;
+
+    /**
+     * Throws one aggregate after mandatory work has completed.
+     *
+     * @param failures collected non-fatal failures, non-null
+     * @param message  diagnostic context
+     * @throws EcsObjectException if failures is non-empty
+     */
+    private static void throwFailures(List<Throwable> failures, String message) {
+        if (failures.isEmpty()) return;
+        EcsObjectException error = new EcsObjectException(message);
+        failures.forEach(error::addSuppressed);
+        throw error;
+    }
 
     /**
      * Invalidates component/policy caches before any structural lifecycle callbacks execute.
@@ -70,113 +161,6 @@ public final class EcsObjectManager implements AutoCloseable {
     long structureVersion() {
         return structureVersion;
     }
-
-    /**
-     * Immutable membership snapshot, including sleeping objects.
-     */
-    private volatile EcsObject[] membership = new EcsObject[0];
-
-    /**
-     * Immutable dispatch snapshot excluding sleeping objects.
-     */
-    private volatile EcsObject[] active = new EcsObject[0];
-
-    /**
-     * Structural observers in subscription order.
-     */
-    private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
-
-    /**
-     * Bounded FIFO shared by submitting threads and the world tick thread.
-     */
-    private final ArrayBlockingQueue<Runnable> commands = new ArrayBlockingQueue<>(4096);
-
-    /**
-     * Serializes command submission with close so commands cannot survive shutdown.
-     */
-    private final Object commandLock = new Object();
-
-    /**
-     * Thread authorized to tick, mutate and close this manager.
-     */
-    private final Thread ownerThread = Thread.currentThread();
-
-    /**
-     * Last issued tick sequence, initially zero.
-     */
-    private volatile long tickCounter;
-
-    /**
-     * Consecutive failed manager ticks; zero after success.
-     */
-    private volatile long consecutiveTickFailures;
-
-    /**
-     * Maximum commands attempted per tick, positive.
-     */
-    private int commandBudget = DEFAULT_COMMAND_BUDGET;
-
-    /**
-     * Prevents recursive manager ticks. Accessed only on ownerThread.
-     */
-    private boolean ticking;
-
-    /**
-     * Permanent closed state, visible to submitters and readers.
-     */
-    private volatile boolean closed;
-
-    /**
-     * Archive templates and reserved UUIDs of unresolved objects; accessed only on ownerThread.
-     */
-    private EcsObjectArchive archive = EcsObjectArchive.empty();
-
-    /**
-     * Prevents replacing an already loaded archive, including one containing only unresolved
-     * records.
-     */
-    private boolean archiveLoaded;
-
-    /**
-     * Prevents ticking or capturing partially completed restoration callbacks on the owner thread.
-     */
-    private boolean restoring;
-
-    /**
-     * Per-world phase scheduler and bounded command context, allocated once per manager.
-     */
-    private final EcsScheduler scheduler = new EcsScheduler(this);
-
-    /**
-     * Weak world binding; the manager registry must never keep a weak world key alive through its
-     * value.
-     */
-    private WeakReference<Level> world;
-
-    /**
-     * Recoverable failures accumulated across the three phases and legacy object ticks.
-     */
-    private List<Throwable> tickFailures;
-
-    /**
-     * Whether NORMAL has already been attempted in the current tick.
-     */
-    private boolean normalComplete;
-
-    /**
-     * Guards public phase boundaries while a system/command callback is being dispatched.
-     */
-    private boolean phaseDispatching;
-
-    /**
-     * Prevents an ordinary legacy callback from recursively completing the current tick.
-     */
-    private boolean endingTick;
-
-    /**
-     * Legacy component currently executing on the owner thread, or null outside its callback.
-     */
-    private Component tickingComponent;
 
     /**
      * @return true only on the manager's owner thread, without granting compute callbacks
@@ -275,29 +259,6 @@ public final class EcsObjectManager implements AutoCloseable {
     }
 
     /**
-     * Observes registration and removal after membership changes become visible.
-     */
-    public interface Listener {
-        /**
-         * Receives a newly registered object.
-         *
-         * @param manager owning manager, non-null
-         * @param object  newly registered object, non-null
-         */
-        default void onObjectAdded(EcsObjectManager manager, EcsObject object) {
-        }
-
-        /**
-         * Receives a removed, permanently detached object.
-         *
-         * @param manager former owning manager, non-null
-         * @param object  removed object, non-null
-         */
-        default void onObjectRemoved(EcsObjectManager manager, EcsObject object) {
-        }
-    }
-
-    /**
      * Verifies access from the manager's creating thread.
      *
      * @throws IllegalStateException if the current thread is not the owner
@@ -365,7 +326,7 @@ public final class EcsObjectManager implements AutoCloseable {
      * @param object unowned live object, non-null
      * @return false for an already registered UUID, leaving the argument untouched
      * @throws IllegalStateException if closed, detached, already owned or on the wrong thread
-     * @throws EcsObjectException  after registration if a listener fails
+     * @throws EcsObjectException    after registration if a listener fails
      */
     public boolean add(EcsObject object) {
         checkThread();
@@ -398,9 +359,9 @@ public final class EcsObjectManager implements AutoCloseable {
      * excluded.
      *
      * @return independent NBT compound, including unresolved objects and unknown fields
-     * @throws IllegalStateException           if closed, restoring or called outside the owner thread
+     * @throws IllegalStateException   if closed, restoring or called outside the owner thread
      * @throws EcsPersistenceException if a durable object contains an unregistered
-     *                                         component
+     *                                 component
      */
     public CompoundTag writeNbt() {
         checkThread();
@@ -416,7 +377,7 @@ public final class EcsObjectManager implements AutoCloseable {
      *
      * @param nbt caller-owned archive, non-null and never mutated
      * @return immutable diagnostics for unresolved objects and non-fatal lifecycle failures
-     * @throws IllegalStateException           unless the manager is fresh, empty, and on the owner thread
+     * @throws IllegalStateException   unless the manager is fresh, empty, and on the owner thread
      * @throws EcsPersistenceException if the root format or object identities are invalid
      */
     public List<String> readNbt(CompoundTag nbt) {
@@ -484,7 +445,7 @@ public final class EcsObjectManager implements AutoCloseable {
      * @param id registered UUID, non-null
      * @return true if an object was removed
      * @throws IllegalStateException if called outside the owner thread
-     * @throws EcsObjectException  after cleanup if callbacks fail
+     * @throws EcsObjectException    after cleanup if callbacks fail
      */
     public boolean remove(UUID id) {
         checkThread();
@@ -619,7 +580,7 @@ public final class EcsObjectManager implements AutoCloseable {
      * skipped even if an older dispatch snapshot references them.
      *
      * @throws IllegalStateException if called recursively or outside the owner thread
-     * @throws EcsObjectException  after all work if non-fatal commands/components failed
+     * @throws EcsObjectException    after all work if non-fatal commands/components failed
      */
     public void tickAll() {
         beginTick();
@@ -769,7 +730,7 @@ public final class EcsObjectManager implements AutoCloseable {
      *
      * @throws IllegalStateException if called outside the owner thread
      */
-    final void refreshActiveObjects() {
+    void refreshActiveObjects() {
         checkThread();
         List<EcsObject> awake = new ObjectArrayList<>();
         for (EcsObject object : ordered) if (!object.isSleeping()) awake.add(object);
@@ -833,7 +794,7 @@ public final class EcsObjectManager implements AutoCloseable {
      * are harmless on the owner thread.
      *
      * @throws IllegalStateException if called outside the owner thread
-     * @throws EcsObjectException  after cleanup if any lifecycle callback failed
+     * @throws EcsObjectException    after cleanup if any lifecycle callback failed
      */
     @Override
     public void close() {
@@ -876,16 +837,25 @@ public final class EcsObjectManager implements AutoCloseable {
     }
 
     /**
-     * Throws one aggregate after mandatory work has completed.
-     *
-     * @param failures collected non-fatal failures, non-null
-     * @param message  diagnostic context
-     * @throws EcsObjectException if failures is non-empty
+     * Observes registration and removal after membership changes become visible.
      */
-    private static void throwFailures(List<Throwable> failures, String message) {
-        if (failures.isEmpty()) return;
-        EcsObjectException error = new EcsObjectException(message);
-        failures.forEach(error::addSuppressed);
-        throw error;
+    public interface Listener {
+        /**
+         * Receives a newly registered object.
+         *
+         * @param manager owning manager, non-null
+         * @param object  newly registered object, non-null
+         */
+        default void onObjectAdded(EcsObjectManager manager, EcsObject object) {
+        }
+
+        /**
+         * Receives a removed, permanently detached object.
+         *
+         * @param manager former owning manager, non-null
+         * @param object  removed object, non-null
+         */
+        default void onObjectRemoved(EcsObjectManager manager, EcsObject object) {
+        }
     }
 }

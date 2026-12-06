@@ -1,13 +1,14 @@
 package dev.sixik.sdmal.core.ecs.serialization;
 
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializer;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.util.Arrays;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Resolves concrete record/member/adapter type arguments without erasing collection element types.
@@ -141,96 +142,85 @@ final class EcsTypes {
 
     /**
      * Immutable parameterized type with the JDK's structural equality/hash contract.
+     *
+     * @param raw       Raw class being specialized.
+     * @param owner     Containing class, or null for top-level declarations.
+     * @param arguments Owned generic arguments in declaration order.
      */
-    private static final class Applied implements ParameterizedType {
-        /**
-         * Raw class being specialized.
-         */
-        private final Type raw;
+        private record Applied(Type raw, Type owner, Type[] arguments) implements ParameterizedType {
+            /**
+             * Captures a resolved parameterized signature.
+             *
+             * @param raw       raw class
+             * @param owner     containing type, possibly null
+             * @param arguments actual arguments
+             */
+            private Applied(Type raw, Type owner, Type[] arguments) {
+                this.raw = raw;
+                this.owner = owner;
+                this.arguments = arguments.clone();
+            }
 
-        /**
-         * Containing class, or null for top-level declarations.
-         */
-        private final Type owner;
+            /**
+             * @return defensive copy of actual arguments
+             */
+            @Override
+            public Type[] getActualTypeArguments() {
+                return arguments.clone();
+            }
 
-        /**
-         * Owned generic arguments in declaration order.
-         */
-        private final Type[] arguments;
+            /**
+             * @return raw class
+             */
+            @Override
+            public Type getRawType() {
+                return raw;
+            }
 
-        /**
-         * Captures a resolved parameterized signature.
-         *
-         * @param raw       raw class
-         * @param owner     containing type, possibly null
-         * @param arguments actual arguments
-         */
-        private Applied(Type raw, Type owner, Type[] arguments) {
-            this.raw = raw;
-            this.owner = owner;
-            this.arguments = arguments.clone();
+            /**
+             * @return containing type or null
+             */
+            @Override
+            public Type getOwnerType() {
+                return owner;
+            }
+
+            /**
+             * Compares structurally with any ParameterizedType implementation.
+             *
+             * @param other signature to compare
+             * @return true for equal raw/owner/argument signatures
+             */
+            @Override
+            public boolean equals(Object other) {
+                return other instanceof ParameterizedType generic
+                        && raw.equals(generic.getRawType())
+                        && Objects.equals(owner, generic.getOwnerType())
+                        && Arrays.equals(arguments, generic.getActualTypeArguments());
+            }
+
+            /**
+             * @return structural hash compatible with JDK parameterized signatures
+             */
+            @Override
+            public int hashCode() {
+                return Arrays.hashCode(arguments) ^ raw.hashCode() ^ Objects.hashCode(owner);
+            }
+
+            /**
+             * @return readable raw class and arguments for diagnostics
+             */
+            @Override
+            public String getTypeName() {
+                return raw.getTypeName() + Arrays.toString(arguments);
+            }
+
+            /**
+             * @return diagnostic type name
+             */
+            @Override
+            public String toString() {
+                return getTypeName();
+            }
         }
-
-        /**
-         * @return defensive copy of actual arguments
-         */
-        @Override
-        public Type[] getActualTypeArguments() {
-            return arguments.clone();
-        }
-
-        /**
-         * @return raw class
-         */
-        @Override
-        public Type getRawType() {
-            return raw;
-        }
-
-        /**
-         * @return containing type or null
-         */
-        @Override
-        public Type getOwnerType() {
-            return owner;
-        }
-
-        /**
-         * Compares structurally with any ParameterizedType implementation.
-         *
-         * @param other signature to compare
-         * @return true for equal raw/owner/argument signatures
-         */
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof ParameterizedType generic
-                    && raw.equals(generic.getRawType())
-                    && java.util.Objects.equals(owner, generic.getOwnerType())
-                    && Arrays.equals(arguments, generic.getActualTypeArguments());
-        }
-
-        /**
-         * @return structural hash compatible with JDK parameterized signatures
-         */
-        @Override
-        public int hashCode() {
-            return Arrays.hashCode(arguments) ^ raw.hashCode() ^ java.util.Objects.hashCode(owner);
-        }
-
-        /**
-         * @return readable raw class and arguments for diagnostics
-         */
-        @Override
-        public String getTypeName() {
-            return raw.getTypeName() + Arrays.toString(arguments);
-        }
-
-        /**
-         * @return diagnostic type name
-         */
-        @Override
-        public String toString() {
-            return getTypeName();
-        }
-    }
 }

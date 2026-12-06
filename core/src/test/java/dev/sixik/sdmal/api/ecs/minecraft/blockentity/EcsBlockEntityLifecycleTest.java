@@ -1,14 +1,9 @@
 package dev.sixik.sdmal.api.ecs.minecraft.blockentity;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
 import dev.sixik.sdmal.api.ecs.ComponentRegistry;
 import dev.sixik.sdmal.api.ecs.minecraft.LevelEcsManagers;
 import dev.sixik.sdmal.example.ecs.blockentity.GeneratorBlockEntity;
-
 import io.netty.buffer.Unpooled;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -18,7 +13,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.border.WorldBorder;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -28,19 +22,21 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
 /**
  * Runs real shells, components and managers against a controlled Minecraft world boundary.
  */
 class EcsBlockEntityLifecycleTest {
     /**
-     * Fixture worlds retained until their managers have been closed.
-     */
-    private final List<Level> worlds = new ArrayList<>();
-
-    /**
      * Exact coordinate used by the test shell.
      */
     private static final BlockPos POS = new BlockPos(3, 12, 9);
+    /**
+     * Fixture worlds retained until their managers have been closed.
+     */
+    private final List<Level> worlds = new ArrayList<>();
 
     /**
      * Initializes actual vanilla registries and component service discovery.
@@ -50,6 +46,64 @@ class EcsBlockEntityLifecycleTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         ComponentRegistry.instance().registerServices();
+    }
+
+    /**
+     * Calls the version's real public vanilla load entry point and therefore the shell's selected
+     * override.
+     *
+     * @param shell fresh shell without a world
+     * @param tag   disk data or vanilla update tag
+     * @throws ReflectiveOperationException if Minecraft serialization signatures change
+     */
+    private static void load(EcsBlockEntity shell, CompoundTag tag)
+            throws ReflectiveOperationException {
+        var entry =
+                Arrays.stream(BlockEntity.class.getMethods())
+                        .filter(m -> m.getName().equals("loadWithComponents"))
+                        .findFirst()
+                        .orElse(null);
+        if (entry == null) {
+            BlockEntity.class.getMethod("load", CompoundTag.class).invoke(shell, tag);
+            return;
+        }
+        if (entry.getParameterTypes()[0] == CompoundTag.class) {
+            entry.invoke(shell, tag, lookup(entry.getParameterTypes()[1]));
+            return;
+        }
+        var tagInput = Class.forName("net.minecraft.world.level.storage.TagValueInput");
+        var create =
+                Arrays.stream(tagInput.getMethods())
+                        .filter(
+                                m ->
+                                        m.getName().equals("create")
+                                                && m.getParameterCount() == 3
+                                                && m.getParameterTypes()[2] == CompoundTag.class)
+                        .findFirst()
+                        .orElseThrow();
+        var types = create.getParameterTypes();
+        Object input = create.invoke(null, mock(types[0]), lookup(types[1]), tag);
+        entry.invoke(shell, input);
+    }
+
+    /**
+     * Supplies a real registry lookup for version-specific serialization entry points.
+     *
+     * @param provider version-specific HolderLookup.Provider class
+     * @return vanilla registry provider
+     * @throws ReflectiveOperationException if the provider factory changes
+     */
+    private static Object lookup(Class<?> provider) throws ReflectiveOperationException {
+        var factory = provider.getMethod("create", java.util.stream.Stream.class);
+        return factory.invoke(null, java.util.stream.Stream.empty());
+    }
+
+    /**
+     * @return unbound shell using a registered vanilla type that accepts the furnace state
+     */
+    private static GeneratorBlockEntity shell() {
+        return new GeneratorBlockEntity(
+                BlockEntityFixtures.furnaceType(), POS, Blocks.FURNACE.defaultBlockState());
     }
 
     /**
@@ -216,67 +270,9 @@ class EcsBlockEntityLifecycleTest {
     }
 
     /**
-     * Calls the version's real public vanilla load entry point and therefore the shell's selected
-     * override.
-     *
-     * @param shell fresh shell without a world
-     * @param tag disk data or vanilla update tag
-     * @throws ReflectiveOperationException if Minecraft serialization signatures change
-     */
-    private static void load(EcsBlockEntity shell, CompoundTag tag)
-            throws ReflectiveOperationException {
-        var entry =
-                Arrays.stream(BlockEntity.class.getMethods())
-                        .filter(m -> m.getName().equals("loadWithComponents"))
-                        .findFirst()
-                        .orElse(null);
-        if (entry == null) {
-            BlockEntity.class.getMethod("load", CompoundTag.class).invoke(shell, tag);
-            return;
-        }
-        if (entry.getParameterTypes()[0] == CompoundTag.class) {
-            entry.invoke(shell, tag, lookup(entry.getParameterTypes()[1]));
-            return;
-        }
-        var tagInput = Class.forName("net.minecraft.world.level.storage.TagValueInput");
-        var create =
-                Arrays.stream(tagInput.getMethods())
-                        .filter(
-                                m ->
-                                        m.getName().equals("create")
-                                                && m.getParameterCount() == 3
-                                                && m.getParameterTypes()[2] == CompoundTag.class)
-                        .findFirst()
-                        .orElseThrow();
-        var types = create.getParameterTypes();
-        Object input = create.invoke(null, mock(types[0]), lookup(types[1]), tag);
-        entry.invoke(shell, input);
-    }
-
-    /**
-     * Supplies a real registry lookup for version-specific serialization entry points.
-     *
-     * @param provider version-specific HolderLookup.Provider class
-     * @return vanilla registry provider
-     * @throws ReflectiveOperationException if the provider factory changes
-     */
-    private static Object lookup(Class<?> provider) throws ReflectiveOperationException {
-        var factory = provider.getMethod("create", java.util.stream.Stream.class);
-        return factory.invoke(null, java.util.stream.Stream.empty());
-    }
-
-    /**
-     * @return unbound shell using a registered vanilla type that accepts the furnace state
-     */
-    private static GeneratorBlockEntity shell() {
-        return new GeneratorBlockEntity(
-                BlockEntityFixtures.furnaceType(), POS, Blocks.FURNACE.defaultBlockState());
-    }
-
-    /**
      * Mocks only the world boundary; all ECS and BlockEntity code runs normally.
      *
-     * @param client whether the controlled world is client-side
+     * @param client    whether the controlled world is client-side
      * @param installed exact shell currently visible in the chunk
      * @return registered test world
      */

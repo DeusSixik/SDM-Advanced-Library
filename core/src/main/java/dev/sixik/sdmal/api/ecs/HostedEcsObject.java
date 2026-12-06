@@ -1,17 +1,13 @@
 package dev.sixik.sdmal.api.ecs;
 
 import dev.sixik.sdmal.api.ecs.sync.NetworkComponent;
-
 import dev.sixik.sdmal.core.ecs.serialization.NetworkSerialization;
-
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.FriendlyByteBuf;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,40 +21,40 @@ import java.util.function.Consumer;
  */
 public final class HostedEcsObject {
     /**
+     * Upper bound for one full hosted binary snapshot, including metadata and all component
+     * payloads.
+     */
+    public static final int MAX_SNAPSHOT_BYTES = 8 * 1024 * 1024;
+    /**
      * Host lifecycle thread, also required for manager registration and persistence.
      */
     private final Thread ownerThread = Thread.currentThread();
-
     /**
      * Last independent snapshot, retained even when component types cannot currently be resolved.
      */
     private CompoundTag saved;
-
     /**
      * Original archive metadata for preservation of unknown extension fields.
      */
     private EcsObjectArchive archive = EcsObjectArchive.empty();
-
     /**
      * Active object, or null while unloaded or quarantined.
      */
     private volatile EcsObject object;
-
     /**
      * Active world manager, or null while unbound.
      */
     private EcsObjectManager manager;
-
     /**
      * Diagnostic from the last failed restore; null after successful binding.
      */
     private String restoreFailure;
 
     /**
-     * Upper bound for one full hosted binary snapshot, including metadata and all component
-     * payloads.
+     * Creates an empty handle without allocating an ECS object or invoking user callbacks.
      */
-    public static final int MAX_SNAPSHOT_BYTES = 8 * 1024 * 1024;
+    public HostedEcsObject() {
+    }
 
     /**
      * Encodes a full client composition with direct buffer formats and selected synchronized fields
@@ -232,12 +228,6 @@ public final class HostedEcsObject {
             }
         }
         if (lifecycleFailure.getSuppressed().length != 0) throw lifecycleFailure;
-    }
-
-    /**
-     * Creates an empty handle without allocating an ECS object or invoking user callbacks.
-     */
-    public HostedEcsObject() {
     }
 
     /**

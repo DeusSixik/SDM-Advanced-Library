@@ -102,16 +102,6 @@ public final class TrackedField<Value> extends Field<Value> {
     }
 
     /**
-     * Immutable capture of one field version.
-     *
-     * @param value    defensively copied field value, possibly null
-     * @param revision field revision at capture, greater than or equal to zero
-     * @param <Value>  field value type
-     */
-    public record Snapshot<Value>(Value value, long revision) {
-    }
-
-    /**
      * Installs {@code newValue}. Returns {@code true} when the value changed. The comparison runs
      * under the write stamp against the live value, so racing writers serialize and no update is
      * lost: each writer compares its own argument to whatever is current at its turn.
@@ -197,5 +187,15 @@ public final class TrackedField<Value> extends Field<Value> {
             }
         }
         return codec().areEqual(current, snapshot);
+    }
+
+    /**
+     * Immutable capture of one field version.
+     *
+     * @param value    defensively copied field value, possibly null
+     * @param revision field revision at capture, greater than or equal to zero
+     * @param <Value>  field value type
+     */
+    public record Snapshot<Value>(Value value, long revision) {
     }
 }

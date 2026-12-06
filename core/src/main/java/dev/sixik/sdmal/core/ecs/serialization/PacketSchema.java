@@ -2,16 +2,16 @@ package dev.sixik.sdmal.core.ecs.serialization;
 
 import dev.sixik.sdmal.api.ecs.serialization.EcsNetworkSerializer;
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializationException;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 
 /**
  * Automatic class/record field plans for packets, independent of ECS component selection.

@@ -17,6 +17,18 @@ public final class RepositoryManagerRegistry {
             factories = new Object2ObjectOpenHashMap<>();
 
     /**
+     * @param id backend id
+     * @return locale-independent normalized key
+     */
+    private static String normalize(String id) {
+        Objects.requireNonNull(id, "id");
+        String normalized = id.trim().toLowerCase(Locale.ROOT);
+        if (normalized.isBlank())
+            throw new IllegalArgumentException("Repository manager id is blank");
+        return normalized;
+    }
+
+    /**
      * Registers a manager factory under a stable identifier.
      *
      * @param id      backend identifier
@@ -56,17 +68,5 @@ public final class RepositoryManagerRegistry {
      */
     public synchronized boolean unregister(String id) {
         return factories.remove(normalize(id)) != null;
-    }
-
-    /**
-     * @param id backend id
-     * @return locale-independent normalized key
-     */
-    private static String normalize(String id) {
-        Objects.requireNonNull(id, "id");
-        String normalized = id.trim().toLowerCase(Locale.ROOT);
-        if (normalized.isBlank())
-            throw new IllegalArgumentException("Repository manager id is blank");
-        return normalized;
     }
 }

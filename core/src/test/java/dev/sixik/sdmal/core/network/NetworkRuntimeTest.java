@@ -1,15 +1,10 @@
 package dev.sixik.sdmal.core.network;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
 import dev.sixik.sdmal.api.network.Packet;
 import dev.sixik.sdmal.api.network.PacketContext;
 import dev.sixik.sdmal.api.network.Side;
 import dev.sixik.sdmal.example.network.GeneratorStatusPacket;
 import dev.sixik.sdmal.example.network.RequestGeneratorStatusPacket;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.Bootstrap;
@@ -17,19 +12,17 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.player.Player;
-
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.LinkedList;
-import java.util.List;
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Exercises the public send and reply API with real discovered packet metadata.
@@ -77,6 +70,32 @@ class NetworkRuntimeTest {
                         CLIENT_FRAMES.add(frame);
                     }
                 });
+    }
+
+    /**
+     * Invokes the requested public group overload with independently constructed recipient containers.
+     *
+     * @param packet  message under test
+     * @param group   overload selected by the test
+     * @param players ordered fixture recipients
+     */
+    private static void sendToGroup(Packet packet, String group, Player... players) {
+        switch (group) {
+            case "array" -> packet.send(players);
+            case "arrayList" -> packet.send(new ArrayList<>(Arrays.asList(players)));
+            case "linkedList" -> packet.send(new LinkedList<>(Arrays.asList(players)));
+            case "linkedSet" -> packet.send(new LinkedHashSet<>(Arrays.asList(players)));
+            case "server" -> {
+                var server = mock(MinecraftServer.class);
+                var playerList = mock(PlayerList.class);
+                List<ServerPlayer> connected =
+                        Arrays.stream(players).map(ServerPlayer.class::cast).toList();
+                when(server.getPlayerList()).thenReturn(playerList);
+                when(playerList.getPlayers()).thenReturn(connected);
+                packet.send(server);
+            }
+            default -> throw new AssertionError("Unknown group: " + group);
+        }
     }
 
     /**
@@ -165,7 +184,8 @@ class NetworkRuntimeTest {
         assertThrows(
                 IllegalStateException.class,
                 () -> sendToGroup(new RequestGeneratorStatusPacket(BlockPos.ZERO), group));
-        assertThrows(IllegalStateException.class, () -> sendToGroup(context -> {}, group));
+        assertThrows(IllegalStateException.class, () -> sendToGroup(context -> {
+        }, group));
         assertTrue(RECIPIENTS.isEmpty());
         assertTrue(CLIENT_FRAMES.isEmpty());
     }
@@ -212,31 +232,5 @@ class NetworkRuntimeTest {
         assertThrows(NullPointerException.class, () -> packet.send((Collection<Player>) null));
         assertThrows(NullPointerException.class, () -> packet.send((MinecraftServer) null));
         assertTrue(RECIPIENTS.isEmpty());
-    }
-
-    /**
-     * Invokes the requested public group overload with independently constructed recipient containers.
-     *
-     * @param packet message under test
-     * @param group overload selected by the test
-     * @param players ordered fixture recipients
-     */
-    private static void sendToGroup(Packet packet, String group, Player... players) {
-        switch (group) {
-            case "array" -> packet.send(players);
-            case "arrayList" -> packet.send(new ArrayList<>(Arrays.asList(players)));
-            case "linkedList" -> packet.send(new LinkedList<>(Arrays.asList(players)));
-            case "linkedSet" -> packet.send(new LinkedHashSet<>(Arrays.asList(players)));
-            case "server" -> {
-                var server = mock(MinecraftServer.class);
-                var playerList = mock(PlayerList.class);
-                List<ServerPlayer> connected =
-                        Arrays.stream(players).map(ServerPlayer.class::cast).toList();
-                when(server.getPlayerList()).thenReturn(playerList);
-                when(playerList.getPlayers()).thenReturn(connected);
-                packet.send(server);
-            }
-            default -> throw new AssertionError("Unknown group: " + group);
-        }
     }
 }

@@ -1,7 +1,6 @@
 package dev.sixik.sdmal.api.ecs;
 
 import dev.sixik.sdmal.core.utils.ObjectArrayView;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.List;
@@ -49,28 +48,6 @@ public final class EcsAccess {
     }
 
     /**
-     * Returns a declaration with additional read-only resources.
-     *
-     * @param types component classes, non-null
-     * @return new immutable declaration
-     */
-    @SafeVarargs
-    public final EcsAccess read(Class<? extends Component>... types) {
-        return new EcsAccess(append(reads, types), writes);
-    }
-
-    /**
-     * Returns a declaration with additional mutable resources.
-     *
-     * @param types component classes, non-null
-     * @return new immutable declaration
-     */
-    @SafeVarargs
-    public final EcsAccess write(Class<? extends Component>... types) {
-        return new EcsAccess(reads, append(writes, types));
-    }
-
-    /**
      * Copies and deduplicates additional classes during registration, outside tick loops.
      *
      * @param original existing resource classes
@@ -85,18 +62,6 @@ public final class EcsAccess {
         for (var type : extra)
             if (!result.contains(Objects.requireNonNull(type, "component class"))) result.add(type);
         return result;
-    }
-
-    /**
-     * Tests read/write hazards, conservatively including related base classes and interfaces.
-     *
-     * @param other another system's declaration
-     * @return true when at least one shared compatible resource is written
-     */
-    public boolean conflictsWith(EcsAccess other) {
-        return overlaps(writes, other.reads)
-                || overlaps(writes, other.writes)
-                || overlaps(reads, other.writes);
     }
 
     /**
@@ -122,6 +87,40 @@ public final class EcsAccess {
             }
         }
         return false;
+    }
+
+    /**
+     * Returns a declaration with additional read-only resources.
+     *
+     * @param types component classes, non-null
+     * @return new immutable declaration
+     */
+    @SafeVarargs
+    public final EcsAccess read(Class<? extends Component>... types) {
+        return new EcsAccess(append(reads, types), writes);
+    }
+
+    /**
+     * Returns a declaration with additional mutable resources.
+     *
+     * @param types component classes, non-null
+     * @return new immutable declaration
+     */
+    @SafeVarargs
+    public final EcsAccess write(Class<? extends Component>... types) {
+        return new EcsAccess(reads, append(writes, types));
+    }
+
+    /**
+     * Tests read/write hazards, conservatively including related base classes and interfaces.
+     *
+     * @param other another system's declaration
+     * @return true when at least one shared compatible resource is written
+     */
+    public boolean conflictsWith(EcsAccess other) {
+        return overlaps(writes, other.reads)
+                || overlaps(writes, other.writes)
+                || overlaps(reads, other.writes);
     }
 
     /**

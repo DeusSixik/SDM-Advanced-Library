@@ -13,9 +13,9 @@ import net.minecraft.world.entity.player.Inventory;
 @RegisterContent(id = "sdmal:annotated_menu")
 public final class AnnotatedMenuScreen extends ContainerScreen {
     /**
-     * @param menu automatically created native menu
+     * @param menu      automatically created native menu
      * @param inventory local player inventory
-     * @param title title received from the server's MenuProvider
+     * @param title     title received from the server's MenuProvider
      */
     public AnnotatedMenuScreen(AnnotatedMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);

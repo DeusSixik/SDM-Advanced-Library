@@ -1,7 +1,5 @@
 package dev.sixik.sdmal.core.repository;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.Component;
 import dev.sixik.sdmal.api.ecs.ComponentRegistry;
 import dev.sixik.sdmal.api.ecs.ComponentType;
@@ -29,6 +27,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 /**
  * Verifies component identity, schema migrations, owner-thread access, and real local backends.
  */
@@ -36,7 +36,8 @@ class ComponentRepositoryCodecTest {
     /**
      * Independent file and embedded SQL paths for each test.
      */
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     /**
      * Native Minecraft serialization bootstrap and component service equivalents for fixtures.
@@ -62,7 +63,7 @@ class ComponentRepositoryCodecTest {
             source.energy = Long.MAX_VALUE;
             source.visual = 99;
             source.local = 77;
-            source.values = new int[] {4, 5};
+            source.values = new int[]{4, 5};
             CompoundTag stored = codec.writeNbt(source);
             assertEquals("sdmal_test:repository_component", NbtAccess.string(stored.get("type"), ""));
             assertEquals(2, NbtAccess.number((NumericTag) stored.get("version")).intValue());
@@ -72,7 +73,7 @@ class ComponentRepositoryCodecTest {
             assertTrue(restored.owner().isEmpty());
             assertEquals("shop_one", restored.id);
             assertEquals(Long.MAX_VALUE, restored.energy);
-            assertArrayEquals(new int[] {4, 5}, restored.values);
+            assertArrayEquals(new int[]{4, 5}, restored.values);
             assertEquals(7, restored.visual);
             assertEquals(11, restored.local);
             assertEquals(0, restored.attachCallbacks);
@@ -80,9 +81,9 @@ class ComponentRepositoryCodecTest {
 
             CompoundTag before = stored.copy();
             restored.values[0] = 100;
-            assertArrayEquals(new int[] {4, 5}, source.values);
+            assertArrayEquals(new int[]{4, 5}, source.values);
             assertEquals(before, stored);
-            assertArrayEquals(new int[] {4, 5}, codec.readNbt(stored).values);
+            assertArrayEquals(new int[]{4, 5}, codec.readNbt(stored).values);
         }
     }
 
@@ -156,6 +157,7 @@ class ComponentRepositoryCodecTest {
 
     /**
      * Metadata is validated independently of the component payload's own NBT schema.
+     *
      * @param malformed metadata corruption to apply
      */
     @ParameterizedTest
@@ -245,6 +247,7 @@ class ComponentRepositoryCodecTest {
 
     /**
      * A component can be stored directly and reopened through any local repository backend.
+     *
      * @param backend JSON, native NBT or real H2 SQL
      */
     @ParameterizedTest
@@ -257,12 +260,12 @@ class ComponentRepositoryCodecTest {
         source.id = "stored_shop";
         source.energy = 900;
         try (var manager = manager(backend);
-                var repository = manager.open("components", definition)) {
+             var repository = manager.open("components", definition)) {
             repository.upsert(source.id, source);
             assertEquals(900, repository.find(source.id).orElseThrow().energy);
         }
         try (var manager = manager(backend);
-                var repository = manager.open("components", definition)) {
+             var repository = manager.open("components", definition)) {
             var restored = repository.findAll().get(source.id);
             assertNotNull(restored);
             assertEquals(900, restored.energy);
@@ -272,6 +275,7 @@ class ComponentRepositoryCodecTest {
 
     /**
      * Selects a backend sharing the same persistent path across reopen operations.
+     *
      * @param backend local backend selector
      * @return manager owned by the test
      */
@@ -292,19 +296,23 @@ class ComponentRepositoryCodecTest {
         /**
          * Persisted repository identity.
          */
-        @EcsPersist("id") private String id = "default";
+        @EcsPersist("id")
+        private String id = "default";
         /**
          * Persisted exact signed energy value.
          */
-        @EcsPersist("energy") private long energy;
+        @EcsPersist("energy")
+        private long energy;
         /**
          * Persisted primitive array with independent ownership.
          */
-        @EcsPersist("values") private int[] values = {1, 2};
+        @EcsPersist("values")
+        private int[] values = {1, 2};
         /**
          * Visual state selected only for network snapshots.
          */
-        @EcsSync("visual") private int visual = 7;
+        @EcsSync("visual")
+        private int visual = 7;
         /**
          * Unpersisted runtime value.
          */
@@ -313,25 +321,38 @@ class ComponentRepositoryCodecTest {
          * Number of ownership callbacks, never persisted.
          */
         private int attachCallbacks;
+
         /**
          * Creates defaults for registered restoration.
          */
-        public StoredComponent() {}
+        public StoredComponent() {
+        }
+
         /**
          * @return current persisted version
          */
-        @Override public int dataVersion() { return 2; }
+        @Override
+        public int dataVersion() {
+            return 2;
+        }
+
         /**
          * Counts only real attachment, not repository decoding.
          */
-        @Override public void onAttached() { attachCallbacks++; }
+        @Override
+        public void onAttached() {
+            attachCallbacks++;
+        }
+
         /**
          * Migrates the old energy property using the codec-owned payload.
+         *
          * @param version stored schema version
-         * @param data owned old payload
+         * @param data    owned old payload
          * @return migrated payload
          */
-        @Override public CompoundTag migrateNbt(int version, CompoundTag data) {
+        @Override
+        public CompoundTag migrateNbt(int version, CompoundTag data) {
             if (version != 1) return super.migrateNbt(version, data);
             data.put("energy", data.get("legacy_energy").copy());
             data.remove("legacy_energy");
@@ -342,7 +363,8 @@ class ComponentRepositoryCodecTest {
     /**
      * Runtime subtype that cannot be serialized using its parent's declared codec.
      */
-    private static final class DerivedComponent extends StoredComponent {}
+    private static final class DerivedComponent extends StoredComponent {
+    }
 
     /**
      * Distinct registered type, used to reject an envelope from another component.
@@ -352,14 +374,17 @@ class ComponentRepositoryCodecTest {
         /**
          * Creates a stateless registered fixture.
          */
-        public OtherComponent() {}
+        public OtherComponent() {
+        }
     }
 
     /**
      * Unbound generic class cannot identify a complete component schema.
+     *
      * @param <T> unbound value type
      */
-    private static class GenericComponent<T> extends Component {}
+    private static class GenericComponent<T> extends Component {
+    }
 
     /**
      * Manual registration fixture used to verify lazy lookup and exact factory invocation.
@@ -372,11 +397,15 @@ class ComponentRepositoryCodecTest {
         /**
          * Persisted fixture value.
          */
-        @EcsPersist("value") private int value;
+        @EcsPersist("value")
+        private int value;
+
         /**
          * Counts construction.
          */
-        public LazyComponent() { constructions++; }
+        public LazyComponent() {
+            constructions++;
+        }
     }
 
     /**
@@ -391,15 +420,22 @@ class ComponentRepositoryCodecTest {
          * Whether a decoder touched this existing live component.
          */
         private boolean read;
+
         /**
          * Creates the intentionally invalid factory fixture.
          */
-        public BadFactoryComponent() {}
+        public BadFactoryComponent() {
+        }
+
         /**
          * Records unwanted mutation; correct code rejects before invoking it.
+         *
          * @param data ignored fixture payload
          */
-        @Override public void readNbt(CompoundTag data) { read = true; }
+        @Override
+        public void readNbt(CompoundTag data) {
+            read = true;
+        }
     }
 
     /**
@@ -411,9 +447,11 @@ class ComponentRepositoryCodecTest {
          * NBT-only field declared through the tracked-component API.
          */
         private final Field<Integer> amount = field("amount", FieldCodecs.intValue(), 0);
+
         /**
          * Creates a registered field schema.
          */
-        public TrackedComponent() {}
+        public TrackedComponent() {
+        }
     }
 }

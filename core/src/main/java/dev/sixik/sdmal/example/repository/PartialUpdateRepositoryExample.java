@@ -1,10 +1,6 @@
 package dev.sixik.sdmal.example.repository;
 
-import dev.sixik.sdmal.api.repository.PatchableRepository;
-import dev.sixik.sdmal.api.repository.Repositories;
-import dev.sixik.sdmal.api.repository.RepositoryConflictException;
-import dev.sixik.sdmal.api.repository.RepositoryManager;
-import dev.sixik.sdmal.api.repository.RepositorySnapshot;
+import dev.sixik.sdmal.api.repository.*;
 import dev.sixik.sdmal.example.repository.ShopRepositoryExample.ShopRecord;
 
 import java.util.UUID;
@@ -17,7 +13,8 @@ public final class PartialUpdateRepositoryExample {
     /**
      * Prevents construction.
      */
-    private PartialUpdateRepositoryExample() {}
+    private PartialUpdateRepositoryExample() {
+    }
 
     /**
      * Runs the scenario locally without Minecraft or an external database server.
@@ -73,9 +70,9 @@ public final class PartialUpdateRepositoryExample {
     /**
      * Conditionally changes one JSON property without sending the other shop fields in the write.
      *
-     * @param shops field repository
+     * @param shops    field repository
      * @param expected previously loaded value and revision
-     * @param order new catalog display order
+     * @param order    new catalog display order
      * @return updated shop and fresh token
      * @throws RepositoryConflictException when the expected snapshot is stale
      */

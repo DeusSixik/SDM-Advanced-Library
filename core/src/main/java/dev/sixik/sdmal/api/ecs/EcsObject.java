@@ -1,18 +1,10 @@
 package dev.sixik.sdmal.api.ecs;
 
 import dev.sixik.sdmal.core.utils.ObjectArrayView;
-
-import dev.sixik.sdmal.api.ecs.sync.NetworkComponent;
-
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
-import java.util.Comparator;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
@@ -46,109 +38,154 @@ import java.util.function.BooleanSupplier;
 public final class EcsObject {
 
     /**
-     * One attached component plus the type it was attached with ({@code null} = untyped).
+     * Maximum deferred tasks executed by the no-argument drain in one tick.
      */
-    public record ComponentEntry(
-            Component component, ComponentType<?> type, long sequence) {
-    }
-
-    /**
-     * Aggregates per-component tick failures; individual causes are {@code suppressed}.
-     */
-    public static final class TickException extends EcsObjectException {
-        /**
-         * Creates a TickException with the supplied configuration.
-         *
-         * @param message diagnostic context of the failure
-         */
-        public TickException(String message) {
-            super(message);
-        }
-    }
-
+    public static final int DEFAULT_DEFERRED_BUDGET = 256;
     /**
      * Orders entries by ascending priority and then attach sequence.
      */
     private static final Comparator<ComponentEntry> ORDER =
             Comparator.comparingInt((ComponentEntry entry) -> entry.component().priority())
                     .thenComparingLong(ComponentEntry::sequence);
-
     /**
      * Stable object UUID or component registry identifier, never null.
      */
     private final UUID id;
-
     /**
      * Serializes structural mutations before publishing a new snapshot.
      */
     private final ReentrantLock writeLock = new ReentrantLock();
-
     /**
      * Observers in registration order; iteration tolerates concurrent subscription changes.
      */
     private final CopyOnWriteArrayList<EcsObjectListener> listeners =
             new CopyOnWriteArrayList<>();
-
     /**
      * Bounded queue (1024 tasks) drained in batches by tick/drainDeferred; cleared on detach.
      */
     private final LinkedBlockingQueue<Runnable> deferred = new LinkedBlockingQueue<>(1024);
-
     /**
-     * Maximum deferred tasks executed by the no-argument drain in one tick.
+     * Next attach sequence, initially zero; used to break equal-priority ties.
      */
-    public static final int DEFAULT_DEFERRED_BUDGET = 256;
-
+    private final AtomicLong sequencer = new AtomicLong();
     /**
      * Exclusive manager; null for standalone or permanently detached objects.
      */
     private volatile EcsObjectManager manager;
-
     /**
      * Whether component ticking is suspended; deferred work also waits for wake.
      */
     private volatile boolean sleeping;
-
     /**
      * Number of manager ticks between dispatches, always positive.
      */
     private volatile int tickInterval = 1;
-
     /**
      * Earliest manager sequence eligible for the next dispatch.
      */
     private long nextTick = 1;
-
     /**
      * Optional owner-thread eligibility check, for example a hosted object's chunk activity.
      */
     private BooleanSupplier tickCondition;
-
     /**
      * Whether an external host owns persistence, forbidding duplicate inclusion in the world
      * archive.
      */
     private boolean hosted;
+    /**
+     * Manager sequence at which eligibility was last sampled; invalidated by condition replacement.
+     */
+    private long conditionTick = Long.MIN_VALUE;
+    /**
+     * Eligibility sampled before this object's first dispatch decision in the current tick.
+     */
+    private boolean conditionAllowsTick;
+    /**
+     * Whether this object belongs in world archives; false marks an explicitly transient object.
+     */
+    private volatile boolean persistent = true;
+    /**
+     * Current immutable component snapshot, published through a volatile reference.
+     */
+    private volatile View view = View.EMPTY;
+
+    /**
+     * Creates a EcsObject with the supplied configuration.
+     */
+    public EcsObject() {
+        this(UUID.randomUUID());
+    }
+
+    /**
+     * Creates a EcsObject with the supplied configuration.
+     *
+     * @param id stable object UUID or registry identifier, non-null
+     */
+    public EcsObject(UUID id) {
+        this.id = Objects.requireNonNull(id, "id");
+    }
+
+    /**
+     * Checks an attached entry against a component type, including compatible untyped instances.
+     *
+     * @param entry component snapshot entry being inspected
+     * @param type  component descriptor used for typed membership and duplicate policies
+     * @return true if the entry has this type or is an untyped instance of its class
+     */
+    private static boolean matches(ComponentEntry entry, ComponentType<?> type) {
+        if (type.equals(entry.type())) {
+            return true;
+        }
+        return entry.type() == null && type.componentClass().isInstance(entry.component());
+    }
+
+    /**
+     * Compares component identity order between two snapshots.
+     *
+     * @param first  first value to compare, possibly null
+     * @param second second value to compare, possibly null
+     * @return true if both lists contain the same component identities in the same order
+     */
+    private static boolean orderEquals(List<ComponentEntry> first, List<ComponentEntry> second) {
+        if (first.size() != second.size()) {
+            return false;
+        }
+        for (int i = 0; i < first.size(); i++) {
+            if (first.get(i).component() != second.get(i).component()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Reports collected callback failures after mandatory work has completed.
+     *
+     * @param failures collected callback failures; populated or reported by this operation
+     * @param message  diagnostic context of the failure
+     */
+    private static void throwIfFailed(List<Throwable> failures, String message) {
+        if (failures == null || failures.isEmpty()) {
+            return;
+        }
+        EcsObjectException aggregated =
+                new EcsObjectException(message + " (" + failures.size() + " failure(s))");
+        for (Throwable failure : failures) {
+            aggregated.addSuppressed(failure);
+        }
+        throw aggregated;
+    }
 
     /**
      * Assigns sole persistence ownership to an external host before manager publication.
      */
-    final void markHosted() {
+    void markHosted() {
         checkMutationThread();
         requireLive();
         hosted = true;
         persistent = false;
     }
-
-    /**
-     * Manager sequence at which eligibility was last sampled; invalidated by condition replacement.
-     */
-    private long conditionTick = Long.MIN_VALUE;
-
-    /**
-     * Eligibility sampled before this object's first dispatch decision in the current tick.
-     */
-    private boolean conditionAllowsTick;
 
     /**
      * Adds an owner-thread activation condition without changing explicit sleep or tick intervals.
@@ -179,37 +216,6 @@ public final class EcsObject {
     }
 
     /**
-     * Whether this object belongs in world archives; false marks an explicitly transient object.
-     */
-    private volatile boolean persistent = true;
-
-    /**
-     * Next attach sequence, initially zero; used to break equal-priority ties.
-     */
-    private final AtomicLong sequencer = new AtomicLong();
-
-    /**
-     * Current immutable component snapshot, published through a volatile reference.
-     */
-    private volatile View view = View.EMPTY;
-
-    /**
-     * Creates a EcsObject with the supplied configuration.
-     */
-    public EcsObject() {
-        this(UUID.randomUUID());
-    }
-
-    /**
-     * Creates a EcsObject with the supplied configuration.
-     *
-     * @param id stable object UUID or registry identifier, non-null
-     */
-    public EcsObject(UUID id) {
-        this.id = Objects.requireNonNull(id, "id");
-    }
-
-    /**
      * Stable identity of this object.
      *
      * @return stable object UUID, never null
@@ -233,7 +239,7 @@ public final class EcsObject {
      * @param candidate manager claiming this live object, non-null
      * @throws IllegalStateException if another manager already owns this object
      */
-    final void claimManager(EcsObjectManager candidate) {
+    void claimManager(EcsObjectManager candidate) {
         writeLock.lock();
         try {
             requireLive();
@@ -252,7 +258,7 @@ public final class EcsObject {
      * @param owner manager removing this object, non-null
      * @throws IllegalStateException if ownership does not match
      */
-    final void detachFromManager(EcsObjectManager owner) {
+    void detachFromManager(EcsObjectManager owner) {
         if (manager != owner) throw new IllegalStateException("Wrong EcsObject manager");
         owner.checkThread();
         try {
@@ -282,24 +288,6 @@ public final class EcsObject {
     }
 
     /**
-     * Suspends component ticks and deferred work, without removing the object from queries.
-     *
-     * @throws IllegalStateException if detached or called outside the manager thread
-     */
-    public void sleep() {
-        setSleeping(true);
-    }
-
-    /**
-     * Resumes dispatch on the next manager tick.
-     *
-     * @throws IllegalStateException if detached or called outside the manager thread
-     */
-    public void wake() {
-        setSleeping(false);
-    }
-
-    /**
      * Changes activity; a wake never inserts a second dispatch into an ongoing iteration.
      *
      * @param value true to sleep, false to wake
@@ -315,6 +303,24 @@ public final class EcsObject {
             nextTick = current.lastTick() + 1;
             current.refreshActiveObjects();
         }
+    }
+
+    /**
+     * Suspends component ticks and deferred work, without removing the object from queries.
+     *
+     * @throws IllegalStateException if detached or called outside the manager thread
+     */
+    public void sleep() {
+        setSleeping(true);
+    }
+
+    /**
+     * Resumes dispatch on the next manager tick.
+     *
+     * @throws IllegalStateException if detached or called outside the manager thread
+     */
+    public void wake() {
+        setSleeping(false);
     }
 
     /**
@@ -353,7 +359,7 @@ public final class EcsObject {
      * @param tick manager sequence at snapshot time
      * @return positive delay in manager ticks
      */
-    final int remainingTickDelay(long tick) {
+    int remainingTickDelay(long tick) {
         return (int) Math.max(1, Math.min(Integer.MAX_VALUE, nextTick - tick));
     }
 
@@ -365,7 +371,7 @@ public final class EcsObject {
      * @param delay    positive remaining delay
      * @param asleep   whether this object is sleeping
      */
-    final void restoreSchedule(long tick, int interval, int delay, boolean asleep) {
+    void restoreSchedule(long tick, int interval, int delay, boolean asleep) {
         tickInterval = interval;
         nextTick = tick + delay;
         sleeping = asleep;
@@ -377,7 +383,7 @@ public final class EcsObject {
      * @param components entries with unique sequences and detached component instances
      * @throws IllegalStateException if this object is not empty or a component is already attached
      */
-    final void prepareRestoredComponents(List<ComponentEntry> components) {
+    void prepareRestoredComponents(List<ComponentEntry> components) {
         if (!view.entries.isEmpty() || manager != null)
             throw new IllegalStateException("Restore requires a fresh object");
         List<ComponentEntry> sorted = new ObjectArrayList<>(components);
@@ -399,7 +405,7 @@ public final class EcsObject {
      *
      * @throws EcsObjectException after all component callbacks if any failed
      */
-    final void finishRestoredComponents() {
+    void finishRestoredComponents() {
         List<Throwable> failures = new ObjectArrayList<>();
         for (ComponentEntry entry : view.entries) {
             if (entry.component().owner().orElse(null) != this) continue;
@@ -437,7 +443,7 @@ public final class EcsObject {
      * @param owner expected manager, non-null
      * @param tick  current manager sequence
      */
-    final void tickScheduled(EcsObjectManager owner, long tick) {
+    void tickScheduled(EcsObjectManager owner, long tick) {
         if (!isTickScheduled(owner, tick)) return;
         nextTick = tick + tickInterval;
         tick(tick);
@@ -451,7 +457,7 @@ public final class EcsObject {
      * @param tick  selected manager sequence
      * @return true for a live, awake object whose interval permits this tick
      */
-    final boolean isTickScheduled(EcsObjectManager owner, long tick) {
+    boolean isTickScheduled(EcsObjectManager owner, long tick) {
         return manager == owner
                 && !sleeping
                 && !view.detached
@@ -465,7 +471,7 @@ public final class EcsObject {
      * @param owner expected world manager
      * @return whether external ownership permits simulation during the current manager tick
      */
-    final boolean isTickActive(EcsObjectManager owner) {
+    boolean isTickActive(EcsObjectManager owner) {
         return manager == owner
                 && !sleeping
                 && !view.detached
@@ -493,6 +499,8 @@ public final class EcsObject {
         EcsObjectManager current = manager;
         return current == null ? detachContents() : current.remove(id);
     }
+
+    // Attach.
 
     /**
      * Performs permanent component cleanup after ownership/thread checks.
@@ -529,8 +537,6 @@ public final class EcsObject {
         return true;
     }
 
-    // Attach.
-
     /**
      * Attaches a component, automatically resolving the registered type of an EcsComponent class.
      * Unannotated runtime helpers remain untyped and permit duplicates.
@@ -550,6 +556,8 @@ public final class EcsObject {
         }
         return attach(component, null);
     }
+
+    // Detach by handle, class or type.
 
     /**
      * Attaches {@code component} under {@code type}, applying its duplicate policy. The component
@@ -630,8 +638,6 @@ public final class EcsObject {
         return component;
     }
 
-    // Detach by handle, class or type.
-
     /**
      * Detaches this exact instance. Returns {@code true} if it was present.
      *
@@ -703,6 +709,10 @@ public final class EcsObject {
                 entry -> matches(entry, type), entry -> type.componentClass().cast(entry));
     }
 
+    // Lock-free reads. Lookups by type/class resolve through the per-snapshot
+    // index; polymorphic class queries still scan the entries linearly, which is
+    // a single cache line for the expected handful of components per object.
+
     /**
      * Removes matching components atomically and invokes all required detach callbacks.
      *
@@ -756,10 +766,6 @@ public final class EcsObject {
         throwIfFailed(failures, "EcsObject.detach callbacks failed for " + id);
         return ObjectArrayView.copyOf(result);
     }
-
-    // Lock-free reads. Lookups by type/class resolve through the per-snapshot
-    // index; polymorphic class queries still scan the entries linearly, which is
-    // a single cache line for the expected handful of components per object.
 
     /**
      * Publishes an immutable component snapshot and invalidates manager caches before lifecycle
@@ -910,6 +916,8 @@ public final class EcsObject {
         return view.entries.size();
     }
 
+    // Tick and deferred work.
+
     /**
      * Re-sorts by current {@code priority()} values. Returns {@code true} on change.
      *
@@ -939,8 +947,6 @@ public final class EcsObject {
         }
         return changed;
     }
-
-    // Tick and deferred work.
 
     /**
      * Ticks every {@link TickableComponent} in order over a lock-free snapshot. Concurrent
@@ -1030,7 +1036,7 @@ public final class EcsObject {
      * @param budget maximum tasks to execute, greater than zero
      * @return number of attempted tasks, including failures
      * @throws IllegalArgumentException if budget is not positive
-     * @throws EcsObjectException     after the batch if any task failed
+     * @throws EcsObjectException       after the batch if any task failed
      * @throws IllegalStateException    if called outside the owning manager thread
      */
     public int drainDeferred(int budget) {
@@ -1058,6 +1064,8 @@ public final class EcsObject {
         return attempted;
     }
 
+    // Listeners.
+
     /**
      * Returns {@code true} if deferred tasks are queued.
      *
@@ -1066,8 +1074,6 @@ public final class EcsObject {
     public boolean hasPendingDeferred() {
         return !deferred.isEmpty();
     }
-
-    // Listeners.
 
     /**
      * Subscribes a listener. Safe to call at any time; never blocks readers.
@@ -1139,6 +1145,8 @@ public final class EcsObject {
         }
     }
 
+    // Debug view.
+
     /**
      * Reports a component failure without allowing diagnostic listeners to interrupt remaining
      * ticks.
@@ -1157,7 +1165,7 @@ public final class EcsObject {
         }
     }
 
-    // Debug view.
+    // Internals.
 
     /**
      * Debug view: one type id per attached component ({@code "untyped:"} plus class name for
@@ -1177,8 +1185,6 @@ public final class EcsObject {
         return ObjectArrayView.copyOf(result);
     }
 
-    // Internals.
-
     /**
      * Rejects structural work after permanent detachment.
      */
@@ -1186,57 +1192,6 @@ public final class EcsObject {
         if (view.detached) {
             throw new DetachedException("EcsObject " + id + " is detached");
         }
-    }
-
-    /**
-     * Checks an attached entry against a component type, including compatible untyped instances.
-     *
-     * @param entry component snapshot entry being inspected
-     * @param type  component descriptor used for typed membership and duplicate policies
-     * @return true if the entry has this type or is an untyped instance of its class
-     */
-    private static boolean matches(ComponentEntry entry, ComponentType<?> type) {
-        if (type.equals(entry.type())) {
-            return true;
-        }
-        return entry.type() == null && type.componentClass().isInstance(entry.component());
-    }
-
-    /**
-     * Compares component identity order between two snapshots.
-     *
-     * @param first  first value to compare, possibly null
-     * @param second second value to compare, possibly null
-     * @return true if both lists contain the same component identities in the same order
-     */
-    private static boolean orderEquals(List<ComponentEntry> first, List<ComponentEntry> second) {
-        if (first.size() != second.size()) {
-            return false;
-        }
-        for (int i = 0; i < first.size(); i++) {
-            if (first.get(i).component() != second.get(i).component()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Reports collected callback failures after mandatory work has completed.
-     *
-     * @param failures collected callback failures; populated or reported by this operation
-     * @param message  diagnostic context of the failure
-     */
-    private static void throwIfFailed(List<Throwable> failures, String message) {
-        if (failures == null || failures.isEmpty()) {
-            return;
-        }
-        EcsObjectException aggregated =
-                new EcsObjectException(message + " (" + failures.size() + " failure(s))");
-        for (Throwable failure : failures) {
-            aggregated.addSuppressed(failure);
-        }
-        throw aggregated;
     }
 
     /**
@@ -1284,6 +1239,27 @@ public final class EcsObject {
     }
 
     /**
+     * One attached component plus the type it was attached with ({@code null} = untyped).
+     */
+    public record ComponentEntry(
+            Component component, ComponentType<?> type, long sequence) {
+    }
+
+    /**
+     * Aggregates per-component tick failures; individual causes are {@code suppressed}.
+     */
+    public static final class TickException extends EcsObjectException {
+        /**
+         * Creates a TickException with the supplied configuration.
+         *
+         * @param message diagnostic context of the failure
+         */
+        public TickException(String message) {
+            super(message);
+        }
+    }
+
+    /**
      * Immutable per-snapshot state: ordered entries plus a type index. Built once per mutation
      * under the write lock, then shared lock-free. The index maps exact attach types to their
      * entries in tick order; untyped components live only in {@link #entries}. Memory cost is one
@@ -1305,7 +1281,9 @@ public final class EcsObject {
          */
         final ObjectArrayView<ComponentEntry> entries;
 
-        /** Read-only API wrapper that never exposes the scheduler's backing entry array. */
+        /**
+         * Read-only API wrapper that never exposes the scheduler's backing entry array.
+         */
         final List<ComponentEntry> publicEntries;
 
         /**

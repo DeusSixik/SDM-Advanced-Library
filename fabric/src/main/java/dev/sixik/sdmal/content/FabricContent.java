@@ -1,6 +1,8 @@
 package dev.sixik.sdmal.content;
 
+import dev.sixik.sdmal.api.content.CommandContent;
 import dev.sixik.sdmal.core.content.ContentRegistration;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import dev.sixik.sdmal.core.content.ContentRuntime;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
@@ -15,6 +17,18 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.MenuType;
+//? if >=1.20.5 {
+/*import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.MenuProvider;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+*///?}
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 //? if >=1.19.3 {
@@ -32,6 +46,18 @@ import net.fabricmc.fabric.api.client.itemgroup.FabricItemGroupBuilder;
  * Fabric registry backend, installed automatically from the library's main initializer.
  */
 public final class FabricContent implements ContentRegistration.Backend {
+    /** {@inheritDoc} */
+    @Override
+    public <T> void nativeEntry(Registry<T> registry, String id, Supplier<T> factory) {
+        Registry.register(registry, key(id), factory.get());
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void commands(CommandContent content) {
+        CommandRegistrationCallback.EVENT.register(content::register);
+    }
+
     /**
      * Creates the loader-owned backend.
      */
@@ -125,6 +151,34 @@ public final class FabricContent implements ContentRegistration.Backend {
                 , net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS
         );
     }
+    /** {@inheritDoc} */
+    //? if >=1.20.5 {
+    /*@Override
+    public MenuType<?> createDataMenuType(ContentRegistration.DataMenuFactory factory, StreamCodec<RegistryFriendlyByteBuf, Object> codec) {
+        return new ExtendedScreenHandlerType<>(factory::create, codec);
+    }
+    *///?}
+
+    /** {@inheritDoc} */
+    //? if >=1.20.5 {
+    /*@Override
+    public void openDataMenu(ServerPlayer player, MenuProvider provider, Object data, StreamCodec<RegistryFriendlyByteBuf, Object> codec) {
+        player.openMenu(new ExtendedScreenHandlerFactory<Object>() {
+            @Override public Component getDisplayName() {
+                return provider.getDisplayName();
+            }
+
+            @Override public Object getScreenOpeningData(ServerPlayer viewer) {
+                return data;
+            }
+
+            @Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player viewer) {
+                return provider.createMenu(id, inventory, viewer);
+            }
+        });
+    }
+    *///?}
+
     /**
      * @param id creative tab id
      * @param factory prepared tab constructor

@@ -121,6 +121,7 @@ tasks.named('sourcesJar', Jar) {
     }
 }
 if (isLoader) {
+    apply from: rootProject.file('gradle/jitpack.gradle')
     def repositoryDrivers = configurations.create('repositoryDrivers') {
         canBeConsumed = false
         transitive = false

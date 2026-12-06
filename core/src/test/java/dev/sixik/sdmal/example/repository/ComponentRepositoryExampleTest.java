@@ -1,7 +1,5 @@
 package dev.sixik.sdmal.example.repository;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.ComponentRegistry;
 import dev.sixik.sdmal.api.ecs.EcsObjectManager;
 import dev.sixik.sdmal.api.repository.Repositories;
@@ -18,6 +16,8 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 /**
  * Exercises the component-valued example without serializing a live ECS owner on an IO thread.
  */
@@ -25,7 +25,8 @@ class ComponentRepositoryExampleTest {
     /**
      * Independent backend path.
      */
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     /**
      * Prepares Minecraft dependencies and the component normally discovered by common setup.
@@ -44,8 +45,8 @@ class ComponentRepositoryExampleTest {
     void saveCatalog_liveMutationAfterCapture_persistsDetachedOriginal() throws Exception {
         var io = Executors.newSingleThreadExecutor();
         try (var backend = Repositories.json(directory);
-                var repository = backend.open("catalogs", ComponentRepositoryExample.DEFINITION);
-                var ecs = new EcsObjectManager()) {
+             var repository = backend.open("catalogs", ComponentRepositoryExample.DEFINITION);
+             var ecs = new EcsObjectManager()) {
             var source = ShopEcsExample.createShop(ecs, "captured_catalog", 9);
             var queue = new ArrayBlockingQueue<Runnable>(1);
             var saved = ComponentRepositoryExample.saveCatalog(source, repository, queue::add);

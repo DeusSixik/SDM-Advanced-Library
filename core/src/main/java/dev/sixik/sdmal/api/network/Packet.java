@@ -1,7 +1,6 @@
 package dev.sixik.sdmal.api.network;
 
 import dev.sixik.sdmal.core.network.NetworkRuntime;
-
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.player.Player;
 

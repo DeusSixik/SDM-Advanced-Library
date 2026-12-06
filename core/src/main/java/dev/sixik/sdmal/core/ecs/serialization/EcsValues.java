@@ -3,7 +3,6 @@ package dev.sixik.sdmal.core.ecs.serialization;
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializationException;
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializer;
 import dev.sixik.sdmal.core.ecs.codecs.NbtAccess;
-
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.EndTag;

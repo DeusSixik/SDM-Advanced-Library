@@ -1,7 +1,6 @@
 package dev.sixik.sdmal.core.ecs.serialization;
 
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializationException;
-
 import net.minecraft.network.FriendlyByteBuf;
 
 /**
@@ -12,14 +11,13 @@ import net.minecraft.network.FriendlyByteBuf;
  */
 record EcsNetworkSchema(EcsNetworkMember[] members, long fingerprint) {
     /**
-     * Version of this component snapshot frame.
-     */
-    private static final int FORMAT = 1;
-
-    /**
      * Maximum bytes in one component frame payload, excluding the four-byte length prefix.
      */
     static final int MAX_BYTES = 8 * 1024 * 1024;
+    /**
+     * Version of this component snapshot frame.
+     */
+    private static final int FORMAT = 1;
 
     /**
      * Writes a length-delimited full snapshot and restores writerIndex on ordinary encoding

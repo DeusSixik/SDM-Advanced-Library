@@ -1,10 +1,7 @@
 package dev.sixik.sdmal.api.ecs;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.annotations.EcsNoThreadSafe;
 import dev.sixik.sdmal.api.ecs.annotations.EcsNoTickSkip;
-
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -14,11 +11,28 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 /**
  * Exercises the actual worker scheduler with deterministic barriers instead of timing-based sleep
  * assertions.
  */
 class EcsSchedulerTest {
+    /**
+     * Waits with a bounded timeout so failed parallel scheduling produces an assertion instead of
+     * hanging tests.
+     *
+     * @param latch coordination barrier
+     */
+    private static void await(CountDownLatch latch) {
+        try {
+            assertTrue(latch.await(5, TimeUnit.SECONDS), "jobs did not overlap");
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(failure);
+        }
+    }
+
     /**
      * Commands applied at the start of the phase can introduce restrictions absent from the
      * beginning-of-tick snapshot.
@@ -530,7 +544,8 @@ class EcsSchedulerTest {
                                 public Integer compute(Integer input, EcsContext context) {
                                     assertThrows(
                                             IllegalStateException.class,
-                                            () -> context.enqueue(TickPhase.PRE, () -> {}));
+                                            () -> context.enqueue(TickPhase.PRE, () -> {
+                                            }));
                                     return input;
                                 }
                             });
@@ -613,41 +628,30 @@ class EcsSchedulerTest {
     }
 
     /**
-     * Waits with a bounded timeout so failed parallel scheduling produces an assertion instead of
-     * hanging tests.
-     *
-     * @param latch coordination barrier
-     */
-    private static void await(CountDownLatch latch) {
-        try {
-            assertTrue(latch.await(5, TimeUnit.SECONDS), "jobs did not overlap");
-        } catch (InterruptedException failure) {
-            Thread.currentThread().interrupt();
-            throw new AssertionError(failure);
-        }
-    }
-
-    /**
      * Ordinary resource used for access declarations.
      */
-    private static class A extends Component {}
+    private static class A extends Component {
+    }
 
     /**
      * Independent resource.
      */
-    private static final class B extends Component {}
+    private static final class B extends Component {
+    }
 
     /**
      * Strong component restrictions inherited by concrete consumers.
      */
     @EcsNoThreadSafe
     @EcsNoTickSkip
-    private static class Restricted extends A {}
+    private static class Restricted extends A {
+    }
 
     /**
      * Concrete subtype used to verify inherited metadata and broad access declarations.
      */
-    private static final class RestrictedChild extends Restricted {}
+    private static final class RestrictedChild extends Restricted {
+    }
 
     /**
      * Minimal reusable system fixture; real tests override only the behavior being exercised.
@@ -664,7 +668,7 @@ class EcsSchedulerTest {
         private final EcsAccess access;
 
         /**
-         * @param id fixture id
+         * @param id     fixture id
          * @param access resource declaration
          */
         TestSystem(String id, EcsAccess access) {
@@ -707,7 +711,7 @@ class EcsSchedulerTest {
         }
 
         /**
-         * @param input input snapshot
+         * @param input   input snapshot
          * @param context deferred commands
          * @return unchanged snapshot
          */
@@ -717,11 +721,12 @@ class EcsSchedulerTest {
         }
 
         /**
-         * @param result computed result
+         * @param result  computed result
          * @param context world context
          * @param manager live manager
          */
         @Override
-        public void apply(Integer result, EcsContext context, EcsObjectManager manager) {}
+        public void apply(Integer result, EcsContext context, EcsObjectManager manager) {
+        }
     }
 }

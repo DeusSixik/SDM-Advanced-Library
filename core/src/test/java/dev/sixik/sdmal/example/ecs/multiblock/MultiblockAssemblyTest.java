@@ -1,12 +1,8 @@
 package dev.sixik.sdmal.example.ecs.multiblock;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
 import dev.sixik.sdmal.api.ecs.ComponentRegistry;
 import dev.sixik.sdmal.api.ecs.minecraft.LevelEcsManagers;
 import dev.sixik.sdmal.example.item.ExampleItem;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -21,7 +17,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -31,6 +26,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
  * Verifies assembly through the item interaction used by vanilla's sneaking click path.
@@ -74,6 +72,25 @@ class MultiblockAssemblyTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         ComponentRegistry.instance().registerServices();
+    }
+
+    /**
+     * @return real item behavior without constructing a new item in Minecraft's frozen registries
+     */
+    private static ExampleItem item() {
+        return mock(ExampleItem.class, CALLS_REAL_METHODS);
+    }
+
+    /**
+     * Resolves a required-part position independently of the reusable placement cursor.
+     *
+     * @param index required-part ordinal
+     * @return immutable world coordinate
+     */
+    private static BlockPos part(int index) {
+        var pos = new BlockPos.MutableBlockPos();
+        MultiblockPattern.position(ORIGIN, index, pos);
+        return pos.immutable();
     }
 
     /**
@@ -242,13 +259,13 @@ class MultiblockAssemblyTest {
     void assemble_callbackPlacesObstacle_stopsWithoutReplacingIt() {
         setupWorld();
         doAnswer(
-                        call -> {
-                            BlockPos position = ((BlockPos) call.getArgument(0)).immutable();
-                            writes.add(position);
-                            blocks.put(position.asLong(), call.getArgument(1));
-                            blocks.put(part(1).asLong(), Blocks.CHEST.defaultBlockState());
-                            return true;
-                        })
+                call -> {
+                    BlockPos position = ((BlockPos) call.getArgument(0)).immutable();
+                    writes.add(position);
+                    blocks.put(position.asLong(), call.getArgument(1));
+                    blocks.put(part(1).asLong(), Blocks.CHEST.defaultBlockState());
+                    return true;
+                })
                 .when(level)
                 .setBlock(any(BlockPos.class), any(BlockState.class), eq(3));
         assertEquals(MultiblockAssembler.Result.INTERRUPTED, assemble());
@@ -310,13 +327,6 @@ class MultiblockAssemblyTest {
     }
 
     /**
-     * @return real item behavior without constructing a new item in Minecraft's frozen registries
-     */
-    private static ExampleItem item() {
-        return mock(ExampleItem.class, CALLS_REAL_METHODS);
-    }
-
-    /**
      * @return controlled use context for the actual player's clicked controller
      */
     private UseOnContext context() {
@@ -326,18 +336,6 @@ class MultiblockAssemblyTest {
         when(context.getClickedPos()).thenReturn(ORIGIN);
         when(context.getItemInHand()).thenReturn(mock(ItemStack.class));
         return context;
-    }
-
-    /**
-     * Resolves a required-part position independently of the reusable placement cursor.
-     *
-     * @param index required-part ordinal
-     * @return immutable world coordinate
-     */
-    private static BlockPos part(int index) {
-        var pos = new BlockPos.MutableBlockPos();
-        MultiblockPattern.position(ORIGIN, index, pos);
-        return pos.immutable();
     }
 
     /**

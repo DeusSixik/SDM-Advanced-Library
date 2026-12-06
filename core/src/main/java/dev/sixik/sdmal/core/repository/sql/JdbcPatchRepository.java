@@ -1,22 +1,13 @@
 package dev.sixik.sdmal.core.repository.sql;
 
-import dev.sixik.sdmal.api.repository.PatchableRepository;
-import dev.sixik.sdmal.api.repository.RepositoryConflictException;
-import dev.sixik.sdmal.api.repository.RepositoryDefinition;
-import dev.sixik.sdmal.api.repository.RepositoryException;
-import dev.sixik.sdmal.api.repository.RepositoryPatch;
-import dev.sixik.sdmal.api.repository.RepositorySnapshot;
+import dev.sixik.sdmal.api.repository.*;
 import dev.sixik.sdmal.core.repository.RepositoryFields;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Portable field storage: a revision row owns independently writable JSON-fragment rows.
@@ -67,12 +58,12 @@ final class JdbcPatchRepository<K, V> implements PatchableRepository<K, V> {
      * Creates the field schema when absent.
      *
      * @param connections operation-owned connection factory
-     * @param ownerCheck manager lifetime check
-     * @param name validated repository partition
-     * @param definition application object codec
+     * @param ownerCheck  manager lifetime check
+     * @param name        validated repository partition
+     * @param definition  application object codec
      */
     JdbcPatchRepository(JdbcRepositoryManager.ConnectionFactory connections, Runnable ownerCheck,
-            String name, RepositoryDefinition<K, V> definition) {
+                        String name, RepositoryDefinition<K, V> definition) {
         this.connections = connections;
         this.ownerCheck = ownerCheck;
         this.name = name;
@@ -92,6 +83,49 @@ final class JdbcPatchRepository<K, V> implements PatchableRepository<K, V> {
                     + "(repository_name, entry_key) ON DELETE CASCADE)");
         } catch (SQLException failure) {
             throw new RepositoryException("Cannot initialize SQL field repository", failure);
+        }
+    }
+
+    /**
+     * Copies a joined field, allowing the empty-document LEFT JOIN row.
+     *
+     * @param rows   current result row
+     * @param fields target document
+     * @throws SQLException on read failure
+     */
+    private static void readField(ResultSet rows, Map<String, String> fields) throws SQLException {
+        String field = rows.getString(3);
+        if (field == null) {
+            return;
+        }
+        fields.put(field, rows.getString(4));
+    }
+
+    /**
+     * Preserves the original failure while releasing a failed transaction.
+     *
+     * @param connection failed transaction
+     * @param failure    original error receiving rollback diagnostics
+     */
+    private static void rollback(Connection connection, Exception failure) {
+        try {
+            connection.rollback();
+        } catch (SQLException rollbackFailure) {
+            failure.addSuppressed(rollbackFailure);
+        }
+    }
+
+    /**
+     * Validates a stored write token and reports corruption as a repository failure.
+     *
+     * @param token persisted UUID text
+     * @return validated opaque revision
+     */
+    private static UUID revision(String token) {
+        try {
+            return UUID.fromString(token);
+        } catch (RuntimeException failure) {
+            throw new RepositoryException("Invalid SQL repository revision", failure);
         }
     }
 
@@ -267,7 +301,7 @@ final class JdbcPatchRepository<K, V> implements PatchableRepository<K, V> {
      * Reads exactly one coherent revision and its fields in one statement.
      *
      * @param connection active operation connection
-     * @param key encoded entry key
+     * @param key        encoded entry key
      * @return stored fields or empty
      * @throws SQLException on read failure
      */
@@ -289,24 +323,9 @@ final class JdbcPatchRepository<K, V> implements PatchableRepository<K, V> {
     }
 
     /**
-     * Copies a joined field, allowing the empty-document LEFT JOIN row.
-     *
-     * @param rows current result row
-     * @param fields target document
-     * @throws SQLException on read failure
-     */
-    private static void readField(ResultSet rows, Map<String, String> fields) throws SQLException {
-        String field = rows.getString(3);
-        if (field == null) {
-            return;
-        }
-        fields.put(field, rows.getString(4));
-    }
-
-    /**
      * Validates persisted data and creates a detached snapshot.
      *
-     * @param key encoded record identity
+     * @param key    encoded record identity
      * @param stored coherent stored fields
      * @return validated application snapshot
      */
@@ -321,7 +340,7 @@ final class JdbcPatchRepository<K, V> implements PatchableRepository<K, V> {
     /**
      * Replaces a complete document under its revision-row write lock.
      *
-     * @param key encoded identity
+     * @param key    encoded identity
      * @param fields complete replacement fields
      * @throws SQLException on write failure
      */
@@ -358,9 +377,9 @@ final class JdbcPatchRepository<K, V> implements PatchableRepository<K, V> {
      * Changes a revision, acquiring the document write lock before any field mutation.
      *
      * @param connection active transaction
-     * @param key encoded identity
-     * @param revision new unpredictable write token
-     * @param expected previous token, or null for unconditional replacement
+     * @param key        encoded identity
+     * @param revision   new unpredictable write token
+     * @param expected   previous token, or null for unconditional replacement
      * @return true when a row matched
      * @throws SQLException on write failure
      */
@@ -382,8 +401,8 @@ final class JdbcPatchRepository<K, V> implements PatchableRepository<K, V> {
      * Removes only touched fields, then inserts the supplied replacements.
      *
      * @param connection active transaction holding the revision lock
-     * @param key encoded identity
-     * @param changes captured replacements or removals
+     * @param key        encoded identity
+     * @param changes    captured replacements or removals
      * @throws SQLException on write failure
      */
     private void writeChanges(Connection connection, String key, Map<String, String> changes) throws SQLException {
@@ -404,8 +423,8 @@ final class JdbcPatchRepository<K, V> implements PatchableRepository<K, V> {
      * Sends only nonremoved fragments, without including other document fields.
      *
      * @param connection active transaction
-     * @param key encoded identity
-     * @param fields replacements; null entries are skipped
+     * @param key        encoded identity
+     * @param fields     replacements; null entries are skipped
      * @throws SQLException on write failure
      */
     private void insertFields(Connection connection, String key, Map<String, String> fields) throws SQLException {
@@ -430,34 +449,6 @@ final class JdbcPatchRepository<K, V> implements PatchableRepository<K, V> {
     }
 
     /**
-     * Preserves the original failure while releasing a failed transaction.
-     *
-     * @param connection failed transaction
-     * @param failure original error receiving rollback diagnostics
-     */
-    private static void rollback(Connection connection, Exception failure) {
-        try {
-            connection.rollback();
-        } catch (SQLException rollbackFailure) {
-            failure.addSuppressed(rollbackFailure);
-        }
-    }
-
-    /**
-     * Validates a stored write token and reports corruption as a repository failure.
-     *
-     * @param token persisted UUID text
-     * @return validated opaque revision
-     */
-    private static UUID revision(String token) {
-        try {
-            return UUID.fromString(token);
-        } catch (RuntimeException failure) {
-            throw new RepositoryException("Invalid SQL repository revision", failure);
-        }
-    }
-
-    /**
      * Checks both handle and owner lifetime.
      *
      * @throws IllegalStateException after closure
@@ -473,7 +464,8 @@ final class JdbcPatchRepository<K, V> implements PatchableRepository<K, V> {
      * Internal coherent document representation.
      *
      * @param revision opaque write token
-     * @param fields complete top-level JSON fragments
+     * @param fields   complete top-level JSON fragments
      */
-    private record StoredFields(UUID revision, Map<String, String> fields) {}
+    private record StoredFields(UUID revision, Map<String, String> fields) {
+    }
 }

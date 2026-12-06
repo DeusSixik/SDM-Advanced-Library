@@ -5,7 +5,6 @@ import dev.sixik.sdmal.api.ecs.serialization.EcsSerializationException;
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializer;
 import dev.sixik.sdmal.api.ecs.serialization.TypeRef;
 import dev.sixik.sdmal.api.ecs.sync.FieldCodec;
-
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -215,6 +214,7 @@ public final class NbtSerialization {
 
     /**
      * Identifies ownership-only components from version-zero archives without constructing instances.
+     *
      * @param type concrete component class
      * @return whether the automatic persistence schema contains at least one annotated member
      */

@@ -19,29 +19,31 @@ import java.util.concurrent.TimeUnit;
 @Measurement(iterations = 5, time = 1)
 @Fork(1)
 public class EcsCleanupBenchmark {
-    /** Frozen implementation to compare; collections is captured immediately before that migration. */
+    /**
+     * Frozen implementation to compare; collections is captured immediately before that migration.
+     */
     @Param({"cleanup"})
     public String baseline;
     /**
      * Workload kind, number of components/values, and arithmetic rounds per compute callback.
      */
     @Param({
-        "owner:128:0",
-        "owner:1024:0",
-        "owner:1024:256",
-        "worker:1024:0",
-        "worker:1024:256",
-        "legacy:1024:0",
-        "commands:1024:0",
-        "queries:1024:0",
-        "wireWrite:128:0",
-        "wireRead:128:0",
-        "nbtWrite:128:0",
-        "nbtRead:128:0",
-        "delta:128:0",
-        "deltaEmpty:128:0",
-        "deltaSparse:128:0",
-        "deltaRead:128:0"
+            "owner:128:0",
+            "owner:1024:0",
+            "owner:1024:256",
+            "worker:1024:0",
+            "worker:1024:256",
+            "legacy:1024:0",
+            "commands:1024:0",
+            "queries:1024:0",
+            "wireWrite:128:0",
+            "wireRead:128:0",
+            "nbtWrite:128:0",
+            "nbtRead:128:0",
+            "delta:128:0",
+            "deltaEmpty:128:0",
+            "deltaSparse:128:0",
+            "deltaRead:128:0"
     })
     public String workload;
 
@@ -160,6 +162,7 @@ public class EcsCleanupBenchmark {
 
         /**
          * Verifies all component state and packet content outside measured operations.
+         *
          * @return deterministic state/content hash, independent of random object UUIDs
          */
         long verificationHash();
@@ -179,17 +182,17 @@ public class EcsCleanupBenchmark {
         /**
          * Opens one library and the common compiled fixture directory.
          *
-         * @param library frozen JAR or current output directory
+         * @param library  frozen JAR or current output directory
          * @param fixtures unchanged workload bytecode directory
          */
         IsolatedLibrary(URL library, URL fixtures) {
-            super(new URL[] {library, fixtures}, EcsCleanupBenchmark.class.getClassLoader());
+            super(new URL[]{library, fixtures}, EcsCleanupBenchmark.class.getClassLoader());
         }
 
         /**
          * Loads library-owned classes locally; third-party dependencies retain parent identity.
          *
-         * @param name binary class name
+         * @param name    binary class name
          * @param resolve whether to link the class immediately
          * @return requested class
          * @throws ClassNotFoundException if no matching class exists

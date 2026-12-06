@@ -25,7 +25,17 @@ class RecipeManagerTest {
      * Pure indexed category; duplicate keys deliberately exercise candidate deduplication.
      */
     private static final RecipeType<Integer, Value> INDEXED = RecipeType.indexed("test:indexed",
-            (r, i) -> r.key() == i, Integer::intValue, r -> new int[] {r.key(), r.key()});
+            (r, i) -> r.key() == i, Integer::intValue, r -> new int[]{r.key(), r.key()});
+
+    /**
+     * @param suffix recipe path
+     * @param type   category
+     * @param key    match key
+     * @return immutable fixture entry
+     */
+    private static RecipeEntry<Value> entry(String suffix, RecipeType<Integer, Value> type, int key) {
+        return new RecipeEntry<>("test:" + suffix, type, new Value(key, 0));
+    }
 
     /**
      * Empty queries must not construct mutable caches or fail for an absent category.
@@ -72,7 +82,7 @@ class RecipeManagerTest {
     @Test
     void indexed_coarseKey_rejectsNonmatchingCandidate() {
         var type = RecipeType.<Integer, Value>indexed("test:coarse", (r, i) -> r.key() == i,
-                i -> 0, r -> new int[] {0});
+                i -> 0, r -> new int[]{0});
         var manager = new RecipeManager();
         manager.replaceAll(ObjectArrayView.of(entry("first", type, 4), entry("second", type, 5)));
         assertEquals("test:second", manager.first(type, 5).id());
@@ -181,7 +191,9 @@ class RecipeManagerTest {
         var manager = new RecipeManager();
         var old = manager.snapshot();
         var type = RecipeType.<Integer, Value>indexed("test:bad", (r, i) -> true, i -> i,
-                r -> { throw new IllegalStateException("fixture"); });
+                r -> {
+                    throw new IllegalStateException("fixture");
+                });
         assertThrows(IllegalStateException.class,
                 () -> manager.replaceAll(ObjectArrayView.of(entry("one", type, 1))));
         assertSame(old, manager.snapshot());
@@ -212,7 +224,7 @@ class RecipeManagerTest {
     @Test
     void publication_manyReadersDuringReload_neverSeesMixedGeneration() throws Exception {
         var manager = new RecipeManager();
-        var type = RecipeType.<Integer, Value>indexed("test:concurrent", (r, i) -> true, i -> i, r -> new int[] {0});
+        var type = RecipeType.<Integer, Value>indexed("test:concurrent", (r, i) -> true, i -> i, r -> new int[]{0});
         manager.replaceAll(ObjectArrayView.of(new RecipeEntry<>("test:a", type, new Value(0, 0)),
                 new RecipeEntry<>("test:b", type, new Value(0, 0))));
         var executor = Executors.newFixedThreadPool(4);
@@ -252,18 +264,9 @@ class RecipeManagerTest {
     }
 
     /**
-     * @param suffix recipe path
-     * @param type category
-     * @param key match key
-     * @return immutable fixture entry
-     */
-    private static RecipeEntry<Value> entry(String suffix, RecipeType<Integer, Value> type, int key) {
-        return new RecipeEntry<>("test:" + suffix, type, new Value(key, 0));
-    }
-
-    /**
-     * @param key candidate key
+     * @param key        candidate key
      * @param generation immutable fixture generation marker
      */
-    private record Value(int key, int generation) {}
+    private record Value(int key, int generation) {
+    }
 }

@@ -1,5 +1,7 @@
 {
   "variants": {
-    "": { "model": "sdmal:block/ecs_generator" }
+    "": {
+      "model": "sdmal:block/ecs_generator"
+    }
   }
 }

@@ -1,25 +1,23 @@
 package dev.sixik.sdmal.api.ecs.minecraft.blockentity;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.ComponentRegistry;
 import dev.sixik.sdmal.api.ecs.EcsObjectManager;
 import dev.sixik.sdmal.example.ecs.blockentity.BlockGeneratorComponent;
 import dev.sixik.sdmal.example.ecs.blockentity.GeneratorBlock;
 import dev.sixik.sdmal.example.ecs.blockentity.GeneratorBlockEntity;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Exercises standalone Minecraft shells, service discovery and immutable render publication.

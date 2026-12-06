@@ -1,17 +1,24 @@
 package dev.sixik.sdmal.api.ecs.sync;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import io.netty.buffer.Unpooled;
-
 import net.minecraft.network.FriendlyByteBuf;
-
 import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Exercises leased primitive staging under malformed packets, codec failures and recursive encodes.
  */
 class DeltaBufferTest {
+    /**
+     * Allocates an exclusively owned packet fixture.
+     *
+     * @return buffer that the test must release
+     */
+    private static FriendlyByteBuf buffer() {
+        return new FriendlyByteBuf(Unpooled.buffer());
+    }
+
     /**
      * Failed encoding must not acknowledge unsent revisions or retain stale staging references.
      */
@@ -116,6 +123,7 @@ class DeltaBufferTest {
 
     /**
      * Sparse cleanup must clear captured references and duplicate markers after a decoder fails midway.
+     *
      * @throws Exception if private staging cannot be inspected for retained references
      */
     @Test
@@ -149,29 +157,18 @@ class DeltaBufferTest {
     }
 
     /**
-     * Allocates an exclusively owned packet fixture.
-     *
-     * @return buffer that the test must release
-     */
-    private static FriendlyByteBuf buffer() {
-        return new FriendlyByteBuf(Unpooled.buffer());
-    }
-
-    /**
      * Two fields; the last encoder can recursively submit or fail a packet after all snapshots are
      * captured.
      */
     private static final class Pair extends NetworkComponent {
         /**
-         * One-shot user encoder callback.
-         */
-        Runnable onWrite;
-
-        /**
          * First value, captured before the callback executes.
          */
         final TrackedField<Integer> a = tracked("a", FieldCodecs.intValue(), 0);
-
+        /**
+         * One-shot user encoder callback.
+         */
+        Runnable onWrite;
         /**
          * Last value using a callback-enabled codec.
          */

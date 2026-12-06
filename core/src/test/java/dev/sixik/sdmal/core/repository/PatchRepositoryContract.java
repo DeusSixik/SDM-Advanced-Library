@@ -23,6 +23,39 @@ abstract class PatchRepositoryContract {
     static final RepositoryDefinition<String, Value> DEFINITION = definition(RepositoryCodec.gson(Value.class));
 
     /**
+     * Executes one competing conditional edit.
+     *
+     * @param repository writer handle
+     * @param revision   shared original token
+     * @param amount     writer-specific amount
+     * @param note       writer-specific second field
+     * @return true for success or false for a revision conflict
+     */
+    private static boolean attempt(PatchableRepository<String, Value> repository, UUID revision, long amount, String note) {
+        try {
+            repository.patch("one", revision, p -> p.set("amount", amount).set("note", note));
+            return true;
+        } catch (RepositoryConflictException conflict) {
+            return false;
+        }
+    }
+
+    /**
+     * @param codec application JSON-object codec
+     * @return fixture identity mapping
+     */
+    private static RepositoryDefinition<String, Value> definition(RepositoryCodec<Value> codec) {
+        return new RepositoryDefinition<>(s -> s, s -> s, Value::id, codec);
+    }
+
+    /**
+     * @return immutable initial record used by every backend
+     */
+    static Value initial() {
+        return new Value("one", 9, "original", List.of("a", "b"), new Details(true, 32));
+    }
+
+    /**
      * Opens a manager in an isolated disposable backend.
      *
      * @return manager whose namespace belongs exclusively to this test
@@ -105,7 +138,7 @@ abstract class PatchRepositoryContract {
             var before = repository.findVersioned("one").orElseThrow();
             var after = repository.patch("one", before.revision(), p -> p
                     .set("note", "discarded").unset("note").set("note", null)
-                    .set("tags", new String[] {"x", "y"})
+                    .set("tags", new String[]{"x", "y"})
                     .setJson("details", "{\"enabled\":false,\"limit\":9223372036854775807}")
                     .unset("absent"));
             assertNull(after.value().note());
@@ -133,7 +166,8 @@ abstract class PatchRepositoryContract {
             assertThrows(RuntimeException.class,
                     () -> repository.patch("one", before.revision(), p -> p.setJson("details", "[]")));
             assertThrows(IllegalArgumentException.class,
-                    () -> repository.patch("one", before.revision(), p -> {}));
+                    () -> repository.patch("one", before.revision(), p -> {
+                    }));
             assertEquals(before, repository.findVersioned("one").orElseThrow());
         }
     }
@@ -253,9 +287,14 @@ abstract class PatchRepositoryContract {
         var definition = new RepositoryDefinition<String, String>(s -> s, s -> s, s -> "one",
                 new RepositoryCodec<>() {
                     @Override
-                    public String encode(String value) { return value; }
+                    public String encode(String value) {
+                        return value;
+                    }
+
                     @Override
-                    public String decode(String json) { return json; }
+                    public String decode(String json) {
+                        return json;
+                    }
                 });
         try (var manager = manager()) {
             var repository = manager.openPatchable("raw", definition);
@@ -300,50 +339,19 @@ abstract class PatchRepositoryContract {
     }
 
     /**
-     * Executes one competing conditional edit.
-     *
-     * @param repository writer handle
-     * @param revision shared original token
-     * @param amount writer-specific amount
-     * @param note writer-specific second field
-     * @return true for success or false for a revision conflict
-     */
-    private static boolean attempt(PatchableRepository<String, Value> repository, UUID revision, long amount, String note) {
-        try {
-            repository.patch("one", revision, p -> p.set("amount", amount).set("note", note));
-            return true;
-        } catch (RepositoryConflictException conflict) {
-            return false;
-        }
-    }
-
-    /**
-     * @param codec application JSON-object codec
-     * @return fixture identity mapping
-     */
-    private static RepositoryDefinition<String, Value> definition(RepositoryCodec<Value> codec) {
-        return new RepositoryDefinition<>(s -> s, s -> s, Value::id, codec);
-    }
-
-    /**
-     * @return immutable initial record used by every backend
-     */
-    static Value initial() {
-        return new Value("one", 9, "original", List.of("a", "b"), new Details(true, 32));
-    }
-
-    /**
-     * @param id persisted identity
-     * @param amount numeric data field
-     * @param note nullable application label
-     * @param tags whole-array replacement example
+     * @param id      persisted identity
+     * @param amount  numeric data field
+     * @param note    nullable application label
+     * @param tags    whole-array replacement example
      * @param details nested-object replacement example
      */
-    record Value(String id, long amount, String note, List<String> tags, Details details) {}
+    record Value(String id, long amount, String note, List<String> tags, Details details) {
+    }
 
     /**
      * @param enabled nested flag
-     * @param limit exact signed 64-bit value
+     * @param limit   exact signed 64-bit value
      */
-    record Details(boolean enabled, long limit) {}
+    record Details(boolean enabled, long limit) {
+    }
 }

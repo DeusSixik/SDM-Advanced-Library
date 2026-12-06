@@ -4,7 +4,6 @@ import dev.sixik.sdmal.api.content.annotations.RegisterContent;
 import dev.sixik.sdmal.api.ecs.EcsObject;
 import dev.sixik.sdmal.api.ecs.minecraft.blockentity.EcsBlockEntity;
 import dev.sixik.sdmal.example.ecs.blockentity.BlockGeneratorComponent;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;

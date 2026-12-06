@@ -16,6 +16,92 @@ ECS для игровых объектов и обычных данных: `EcsO
 Поиск рецептов из нескольких потоков через неизменяемые поколения, примитивные
 индексы и ECS capture/compute/apply: [Recipes API и адаптеры Minecraft](core/RECIPES.md).
 
+## EventBus
+
+`dev.sixik.sdmal.api.event.EventBus` синхронно доставляет события в потоке вызова
+`post`. Передавайте общий экземпляр шины коду, который публикует и слушает события.
+
+```java
+record EnergyChanged(int energy) {}
+
+var bus = new EventBus();
+try (var subscription = bus.subscribe(EnergyChanged.class, this::onEnergyChanged)) {
+    bus.post(new EnergyChanged(42));
+}
+```
+
+`bus.post(event)` выбирает подписчиков по точному классу события.
+`bus.subscribe(EnergyChanged.class, 10, this::onEnergyChanged)` задаёт приоритет.
+Чем больше число, тем раньше вызов. При равном приоритете действует порядок подписки.
+`close()` снимает подписку для последующих публикаций. Уже начатая публикация
+использует свой снимок подписчиков. Исключение слушателя передаётся вызывающему коду.
+
+Для частых событий сохраните `var channel = bus.channel(EnergyChanged.class)` и
+вызывайте `channel.post(event)`. Канал доставляет событие своим подписчикам напрямую,
+в том числе когда передан экземпляр подтипа. Обе формы `post` обходят готовый массив
+слушателей без блокировок и выделения памяти самой шиной.
+
+Запуск JMH с профилем аллокаций:
+
+```powershell
+.\gradlew.bat :core:1.20.1:jmh '--args=EventBusBenchmark -prof gc' --configure-on-demand
+```
+
+### События Minecraft
+
+Подпишитесь на `MinecraftEvents.BUS` из пакета `dev.sixik.sdmal.api.event` при
+инициализации мода. Серверные события работают на выделенном сервере и в
+одиночной игре. Подписка действует и при последующем открытии другого мира.
+
+```java
+MinecraftEvents.BUS.subscribe(ServerEvents.Started.class, event -> onServerStart(event.server()));
+MinecraftEvents.BUS.subscribe(ServerEvents.Stopping.class, event -> onServerStop(event.server()));
+MinecraftEvents.BUS.subscribe(ServerEvents.DatapacksReloaded.class, event -> onDatapacksReloaded(event.server()));
+```
+
+`Started` приходит после загрузки миров, до первого тика. `Stopping` приходит
+перед общим сохранением и очисткой сервера. `DatapacksReloaded` приходит после
+успешного `/reload` и обновления снимка рецептов SDMAL. Первичная загрузка мира
+покрывается `Started`.
+
+В клиентской точке входа используйте `ClientEvents` из пакета
+`dev.sixik.sdmal.api.event.client`. Это событие для resource pack’ов, включая
+первую загрузку при запуске клиента и перезагрузку через F3+T.
+
+```java
+MinecraftEvents.BUS.subscribe(ClientEvents.ResourcesReloaded.class, event -> onResourcesReloaded(event.client()));
+```
+
+События доставляются в потоке соответствующей стороны. Если слушатель выбросит
+`RuntimeException`, SDMAL запишет её в лог, доставка этого события прервётся,
+а операция Minecraft продолжится.
+
+## Подключение через JitPack
+
+Укажите Git-тег или хеш коммита с конфигурацией JitPack в `sdmalVersion`.
+Пример подключения для Fabric 1.20.1 через Loom:
+
+```groovy
+def sdmalVersion = '<git-tag-or-commit>'
+
+repositories {
+    maven { url = 'https://jitpack.io' }
+}
+
+dependencies {
+    modImplementation "com.github.DeusSixik.SDM-Advanced-Library:sdmal-fabric-1.20.1:${sdmalVersion}"
+    // Если мод использует аннотации SDMAL с генерацией кода:
+    annotationProcessor "com.github.DeusSixik.SDM-Advanced-Library:sdmal-ecs-processor:${sdmalVersion}"
+}
+```
+
+Артефакт мода называется `sdmal-<загрузчик>-<версия Minecraft>`, где загрузчик
+принимает значение `fabric`, `forge` или `neoforge`. Для Forge и NeoForge выберите
+этот артефакт и добавьте его как зависимость мода через используемый Gradle-плагин.
+Поддерживаемые сочетания перечислены в таблице ниже.
+
+## Совместимость
+
 Мультиверсионный проект на Stonecutter 0.10. Gradle запускается на JDK 25;
 Java toolchains автоматически выбирают Java 17, 21 или 25 для целевой версии.
 

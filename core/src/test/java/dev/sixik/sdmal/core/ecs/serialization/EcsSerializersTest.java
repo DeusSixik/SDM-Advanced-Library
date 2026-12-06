@@ -1,7 +1,5 @@
 package dev.sixik.sdmal.core.ecs.serialization;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.Component;
 import dev.sixik.sdmal.api.ecs.ComponentRegistry;
 import dev.sixik.sdmal.api.ecs.ComponentType;
@@ -14,28 +12,22 @@ import dev.sixik.sdmal.api.ecs.serialization.EcsSerializer;
 import dev.sixik.sdmal.api.ecs.serialization.TypeRef;
 import dev.sixik.sdmal.api.ecs.sync.FieldCodecs;
 import dev.sixik.sdmal.core.ecs.codecs.NbtAccess;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.*;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.ChunkPos;
-
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Exercises actual NBT, schema errors, generic adapters and complete world archive integration.
@@ -48,6 +40,38 @@ class EcsSerializersTest {
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+    }
+
+    /**
+     * @return distinct invalid field/schema declarations
+     */
+    private static List<Class<? extends Component>> invalidComponents() {
+        return List.of(
+                StaticField.class,
+                FinalField.class,
+                TransientField.class,
+                BlankKey.class,
+                DuplicateKey.class,
+                MissingPersist.class,
+                RawList.class,
+                WildcardList.class,
+                ObjectField.class,
+                WrongOverride.class,
+                RecursiveComponent.class,
+                UnannotatedRecordComponent.class);
+    }
+
+    /**
+     * Verifies a concrete scalar with exact equality; floating-point fixtures have exact binary
+     * representations.
+     *
+     * @param type  concrete value class
+     * @param value expected non-null value
+     * @param <T>   fixture value type
+     */
+    private static <T> void roundTrip(Class<T> type, T value) {
+        var serializer = NbtSerialization.serializer(type);
+        assertEquals(value, serializer.read(serializer.write(value)));
     }
 
     /**
@@ -156,8 +180,10 @@ class EcsSerializersTest {
         copy.batteries.add(new Battery(0, 1));
         assertEquals(2, source.batteries.size());
         assertNotSame(
-                NbtSerialization.serializer(new TypeRef<List<UUID>>() {}),
-                NbtSerialization.serializer(new TypeRef<List<String>>() {}));
+                NbtSerialization.serializer(new TypeRef<List<UUID>>() {
+                }),
+                NbtSerialization.serializer(new TypeRef<List<String>>() {
+                }));
     }
 
     /**
@@ -207,14 +233,17 @@ class EcsSerializersTest {
      */
     @Test
     void custom_genericRegistration_preservesTypeIdentity() {
-        var token = new TypeRef<List<ForeignToken>>() {};
+        var token = new TypeRef<List<ForeignToken>>() {
+        };
         NbtSerialization.register(token, new TokenListAdapter());
-        var serializer = NbtSerialization.serializer(new TypeRef<List<ForeignToken>>() {});
+        var serializer = NbtSerialization.serializer(new TypeRef<List<ForeignToken>>() {
+        });
         var value = List.of(new ForeignToken("abc"));
         assertEquals(value, serializer.read(serializer.write(value)));
         assertThrows(
                 EcsSerializationException.class,
-                () -> NbtSerialization.serializer(new TypeRef<List<Unregistered>>() {}));
+                () -> NbtSerialization.serializer(new TypeRef<List<Unregistered>>() {
+                }));
     }
 
     /**
@@ -256,25 +285,6 @@ class EcsSerializersTest {
     }
 
     /**
-     * @return distinct invalid field/schema declarations
-     */
-    private static List<Class<? extends Component>> invalidComponents() {
-        return List.of(
-                StaticField.class,
-                FinalField.class,
-                TransientField.class,
-                BlankKey.class,
-                DuplicateKey.class,
-                MissingPersist.class,
-                RawList.class,
-                WildcardList.class,
-                ObjectField.class,
-                WrongOverride.class,
-                RecursiveComponent.class,
-                UnannotatedRecordComponent.class);
-    }
-
-    /**
      * NBT primitive encodings and Minecraft wrappers retain their expected runtime value types.
      */
     @Test
@@ -304,10 +314,10 @@ class EcsSerializersTest {
         int[] data = {1, 2};
         assertArrayEquals(data, integers.read(integers.write(data)));
         var bytes = NbtSerialization.serializer(byte[].class);
-        assertArrayEquals(new byte[] {-1, 0}, bytes.read(bytes.write(new byte[] {-1, 0})));
+        assertArrayEquals(new byte[]{-1, 0}, bytes.read(bytes.write(new byte[]{-1, 0})));
         var longs = NbtSerialization.serializer(long[].class);
         assertArrayEquals(
-                new long[] {Long.MIN_VALUE}, longs.read(longs.write(new long[] {Long.MIN_VALUE})));
+                new long[]{Long.MIN_VALUE}, longs.read(longs.write(new long[]{Long.MIN_VALUE})));
         var bool = NbtSerialization.serializer(Boolean.class);
         assertThrows(EcsSerializationException.class, () -> bool.read(ByteTag.valueOf((byte) 2)));
     }
@@ -318,15 +328,18 @@ class EcsSerializersTest {
      */
     @Test
     void collections_duplicatesAndExcessiveSize_reject() {
-        var serializer = NbtSerialization.serializer(new TypeRef<Map<String, Integer>>() {});
+        var serializer = NbtSerialization.serializer(new TypeRef<Map<String, Integer>>() {
+        });
         ListTag encoded = (ListTag) serializer.write(Map.of("a", 1));
         encoded.add(encoded.get(0).copy());
         assertThrows(EcsSerializationException.class, () -> serializer.read(encoded));
-        var lists = NbtSerialization.serializer(new TypeRef<List<Integer>>() {});
+        var lists = NbtSerialization.serializer(new TypeRef<List<Integer>>() {
+        });
         assertThrows(
                 EcsSerializationException.class,
                 () -> lists.write(java.util.Collections.nCopies(65_537, 1)));
-        assertThrows(IllegalArgumentException.class, () -> new TypeRef<List<?>>() {});
+        assertThrows(IllegalArgumentException.class, () -> new TypeRef<List<?>>() {
+        });
     }
 
     /**
@@ -378,7 +391,8 @@ class EcsSerializersTest {
                 () ->
                         NbtSerialization.readValue(
                                 int.class, NbtSerialization.writeValue(Integer.class, null)));
-        var type = new TypeRef<List<Battery>>() {};
+        var type = new TypeRef<List<Battery>>() {
+        };
         var value = List.of(new Battery(1, 5));
         assertEquals(
                 value, NbtSerialization.readValue(type, NbtSerialization.writeValue(type, value)));
@@ -423,8 +437,8 @@ class EcsSerializersTest {
                                 ComponentType.DuplicatePolicy.REJECT,
                                 MigratingComponent::new));
         try (var source = new EcsObjectManager();
-                var restored = new EcsObjectManager();
-                var rejected = new EcsObjectManager()) {
+             var restored = new EcsObjectManager();
+             var rejected = new EcsObjectManager()) {
             var object = source.create();
             var component = object.attach(new MigratingComponent(), type);
             component.energy = 7;
@@ -501,16 +515,13 @@ class EcsSerializersTest {
     }
 
     /**
-     * Verifies a concrete scalar with exact equality; floating-point fixtures have exact binary
-     * representations.
-     *
-     * @param type concrete value class
-     * @param value expected non-null value
-     * @param <T> fixture value type
+     * Named enum values are stable across ordinal changes.
      */
-    private static <T> void roundTrip(Class<T> type, T value) {
-        var serializer = NbtSerialization.serializer(type);
-        assertEquals(value, serializer.read(serializer.write(value)));
+    private enum State {
+        /**
+         * Running state.
+         */
+        RUNNING
     }
 
     /**
@@ -544,7 +555,7 @@ class EcsSerializersTest {
     /**
      * Validated immutable custom data requiring no hand-written adapter.
      *
-     * @param stored stored units in [0, capacity]
+     * @param stored   stored units in [0, capacity]
      * @param capacity non-negative capacity
      */
     @EcsData
@@ -552,7 +563,7 @@ class EcsSerializersTest {
         /**
          * Rejects inconsistent saved state via the normal canonical constructor.
          *
-         * @param stored stored units
+         * @param stored   stored units
          * @param capacity maximum units
          */
         private Battery {
@@ -565,10 +576,11 @@ class EcsSerializersTest {
      * Generic record fixture retaining its concrete nested argument.
      *
      * @param value wrapped value
-     * @param <T> concrete generic payload
+     * @param <T>   concrete generic payload
      */
     @EcsData
-    private record Box<T>(@EcsPersist("value") T value) {}
+    private record Box<T>(@EcsPersist("value") T value) {
+    }
 
     /**
      * Nested generic collection fixture.
@@ -644,7 +656,8 @@ class EcsSerializersTest {
      *
      * @param value payload
      */
-    private record Foreign(int value) {}
+    private record Foreign(int value) {
+    }
 
     /**
      * NBT-only adapter requiring no network/copy/equality implementation.
@@ -680,7 +693,8 @@ class EcsSerializersTest {
         /**
          * Creates a stateless annotation adapter.
          */
-        public CompactAdapter() {}
+        public CompactAdapter() {
+        }
 
         /**
          * Writes textual decimal data.
@@ -728,7 +742,8 @@ class EcsSerializersTest {
      *
      * @param text token payload
      */
-    private record ForeignToken(String text) {}
+    private record ForeignToken(String text) {
+    }
 
     /**
      * Specializes a whole generic collection with an application-defined compact format.
@@ -760,14 +775,16 @@ class EcsSerializersTest {
     /**
      * Unsupported leaf without an adapter or EcsData opt-in.
      */
-    private record Unregistered() {}
+    private record Unregistered() {
+    }
 
     /**
      * Registered after an initially failed schema validation.
      *
      * @param value integer payload
      */
-    private record Late(int value) {}
+    private record Late(int value) {
+    }
 
     /**
      * Retryable initialization failure fixture.
@@ -778,16 +795,6 @@ class EcsSerializersTest {
          */
         @EcsPersist("late")
         private Late late;
-    }
-
-    /**
-     * Named enum values are stable across ordinal changes.
-     */
-    private enum State {
-        /**
-         * Running state.
-         */
-        RUNNING
     }
 
     /**
@@ -823,7 +830,7 @@ class EcsSerializersTest {
          * Converts a legacy plain scalar into the annotation format's explicit envelope.
          *
          * @param version source schema version
-         * @param nbt owned prior payload
+         * @param nbt     owned prior payload
          * @return migrated payload
          */
         @Override
@@ -856,7 +863,8 @@ class EcsSerializersTest {
     /**
      * Invalid adapter leaf fixture.
      */
-    private record Broken() {}
+    private record Broken() {
+    }
 
     /**
      * Intentionally violates both adapter contracts to exercise strict wrappers.
@@ -1009,7 +1017,8 @@ class EcsSerializersTest {
      * @param children recursive data
      */
     @EcsData
-    private record Recursive(@EcsPersist("children") List<Recursive> children) {}
+    private record Recursive(@EcsPersist("children") List<Recursive> children) {
+    }
 
     /**
      * Recursive graph fixture.
@@ -1028,7 +1037,8 @@ class EcsSerializersTest {
      * @param value deliberately missing its persistence annotation
      */
     @EcsData
-    private record Incomplete(int value) {}
+    private record Incomplete(int value) {
+    }
 
     /**
      * Incomplete record schema fixture.

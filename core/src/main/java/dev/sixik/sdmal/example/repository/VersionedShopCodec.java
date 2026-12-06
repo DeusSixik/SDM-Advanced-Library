@@ -23,10 +23,12 @@ public final class VersionedShopCodec implements RepositoryCodec<ShopRecord> {
     /**
      * Creates a stateless example codec.
      */
-    public VersionedShopCodec() {}
+    public VersionedShopCodec() {
+    }
 
     /**
      * Encodes the current schema with stable property names.
+     *
      * @param value detached shop record
      * @return version-one JSON document
      */
@@ -42,6 +44,7 @@ public final class VersionedShopCodec implements RepositoryCodec<ShopRecord> {
 
     /**
      * Reads the current schema or migrates version zero's catalog property.
+     *
      * @param encoded versioned JSON document
      * @return current immutable shop record
      * @throws RepositoryException for malformed data or an unsupported future version

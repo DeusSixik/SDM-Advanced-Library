@@ -1,11 +1,10 @@
 package dev.sixik.sdmal.api.repository;
 
 import com.google.gson.reflect.TypeToken;
-
-import dev.sixik.sdmal.internal.driver.gson.Gson;
-import dev.sixik.sdmal.internal.driver.gson.GsonBuilder;
 import dev.sixik.sdmal.api.ecs.Component;
 import dev.sixik.sdmal.core.repository.ComponentRepositoryCodec;
+import dev.sixik.sdmal.internal.driver.gson.Gson;
+import dev.sixik.sdmal.internal.driver.gson.GsonBuilder;
 import net.minecraft.nbt.CompoundTag;
 
 import java.lang.reflect.Type;
@@ -60,22 +59,6 @@ public interface RepositoryCodec<V> {
     }
 
     /**
-     * Encodes one non-null value as JSON.
-     *
-     * @param value value to encode
-     * @return valid JSON text
-     */
-    String encode(V value);
-
-    /**
-     * Decodes one JSON value.
-     *
-     * @param json valid JSON text
-     * @return decoded non-null value
-     */
-    V decode(String json);
-
-    /**
      * Creates a Gson codec for a concrete value class.
      *
      * @param type value class
@@ -115,4 +98,20 @@ public interface RepositoryCodec<V> {
             }
         };
     }
+
+    /**
+     * Encodes one non-null value as JSON.
+     *
+     * @param value value to encode
+     * @return valid JSON text
+     */
+    String encode(V value);
+
+    /**
+     * Decodes one JSON value.
+     *
+     * @param json valid JSON text
+     * @return decoded non-null value
+     */
+    V decode(String json);
 }

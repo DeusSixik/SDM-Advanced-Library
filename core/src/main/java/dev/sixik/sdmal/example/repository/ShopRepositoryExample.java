@@ -9,6 +9,7 @@ import java.util.UUID;
 
 /**
  * Captures an ECS shop as detached data usable by every repository backend.
+ *
  * @see RepositoryUsageExample
  * @see AsyncEcsRepositoryExample
  * @see MongoRepositoryExample
@@ -27,10 +28,12 @@ public final class ShopRepositoryExample {
     /**
      * Prevents construction.
      */
-    private ShopRepositoryExample() {}
+    private ShopRepositoryExample() {
+    }
 
     /**
      * Reads live ECS data on its owner thread before handing the immutable record to IO workers.
+     *
      * @param shop live shop containing one CatalogComponent
      * @return detached shop metadata
      */
@@ -41,9 +44,11 @@ public final class ShopRepositoryExample {
 
     /**
      * Detached storage data independent of Minecraft worlds and component ownership.
-     * @param id stable ECS object identity
+     *
+     * @param id        stable ECS object identity
      * @param catalogId application catalog identifier
-     * @param order catalog display order
+     * @param order     catalog display order
      */
-    public record ShopRecord(UUID id, String catalogId, int order) {}
+    public record ShopRecord(UUID id, String catalogId, int order) {
+    }
 }

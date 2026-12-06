@@ -5,18 +5,17 @@ import dev.sixik.sdmal.api.ecs.annotations.EcsPersist;
 import dev.sixik.sdmal.api.ecs.annotations.EcsUseAdapter;
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializationException;
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializer;
-
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import net.minecraft.nbt.Tag;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Comparator;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -72,6 +71,43 @@ final class EcsSchemaBuilder {
         this.registered = registered;
         this.resolved = resolved;
         this.overrides = overrides;
+    }
+
+    /**
+     * Checks custom adapters' value/tag contracts at every boundary, including nested generic
+     * elements.
+     *
+     * @param type    exact declared value type
+     * @param adapter resolved unchecked adapter
+     * @return checked adapter
+     */
+    @SuppressWarnings("unchecked")
+    private static EcsSerializer<?> checked(Type type, EcsSerializer<?> adapter) {
+        Class<?> raw = EcsTypes.raw(EcsTypes.boxed(type));
+        EcsSerializer<Object> delegate = (EcsSerializer<Object>) adapter;
+        Function<Object, Tag> writer =
+                value -> {
+                    if (!raw.isInstance(value))
+                        throw new EcsSerializationException(
+                                "Expected non-null " + type.getTypeName());
+                    var tag = delegate.write(value);
+                    if (tag == null || tag instanceof net.minecraft.nbt.EndTag)
+                        throw new EcsSerializationException(
+                                "Adapter returned an invalid NBT payload for "
+                                        + type.getTypeName());
+                    return tag;
+                };
+        Function<Tag, Object> reader =
+                tag -> {
+                    Object value = delegate.read(java.util.Objects.requireNonNull(tag, "tag"));
+                    if (!raw.isInstance(value))
+                        throw new EcsSerializationException(
+                                "Adapter returned incompatible " + type.getTypeName());
+                    return value;
+                };
+        return adapter instanceof OwnedNbtSerializer<?>
+                ? EcsBuiltinSerializers.owned(writer, reader)
+                : EcsBuiltinSerializers.of(writer, reader);
     }
 
     /**
@@ -213,42 +249,5 @@ final class EcsSchemaBuilder {
             pendingOverrides.put(adapterClass, adapter);
         }
         return checked(type, adapter);
-    }
-
-    /**
-     * Checks custom adapters' value/tag contracts at every boundary, including nested generic
-     * elements.
-     *
-     * @param type    exact declared value type
-     * @param adapter resolved unchecked adapter
-     * @return checked adapter
-     */
-    @SuppressWarnings("unchecked")
-    private static EcsSerializer<?> checked(Type type, EcsSerializer<?> adapter) {
-        Class<?> raw = EcsTypes.raw(EcsTypes.boxed(type));
-        EcsSerializer<Object> delegate = (EcsSerializer<Object>) adapter;
-        Function<Object, Tag> writer =
-                value -> {
-                    if (value == null || !raw.isInstance(value))
-                        throw new EcsSerializationException(
-                                "Expected non-null " + type.getTypeName());
-                    var tag = delegate.write(value);
-                    if (tag == null || tag instanceof net.minecraft.nbt.EndTag)
-                        throw new EcsSerializationException(
-                                "Adapter returned an invalid NBT payload for "
-                                        + type.getTypeName());
-                    return tag;
-                };
-        Function<Tag, Object> reader =
-                tag -> {
-                    Object value = delegate.read(java.util.Objects.requireNonNull(tag, "tag"));
-                    if (value == null || !raw.isInstance(value))
-                        throw new EcsSerializationException(
-                                "Adapter returned incompatible " + type.getTypeName());
-                    return value;
-                };
-        return adapter instanceof OwnedNbtSerializer<?>
-                ? EcsBuiltinSerializers.owned(writer, reader)
-                : EcsBuiltinSerializers.of(writer, reader);
     }
 }

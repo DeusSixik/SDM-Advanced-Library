@@ -13,12 +13,15 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Spans ECS phases across the client's separate entity and world update calls. */
+/**
+ * Spans ECS phases across the client's separate entity and world update calls.
+ */
 @Mixin(ClientLevel.class)
 public final class Mixin$ECS$ClientLevel$tick {
 
     /**
      * Opens PRE at the beginning of client entity processing, before ClientLevel.tick.
+     *
      * @param ci Mixin callback state
      */
     @Inject(method = "tickEntities", at = @At("HEAD"))
@@ -32,11 +35,12 @@ public final class Mixin$ECS$ClientLevel$tick {
 
     /**
      * Runs NORMAL after client entities and before the same method dispatches block entities.
+     *
      * @param ci Mixin callback state
      */
     //? if <26.1 {
     @Inject(method = "tickEntities", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/client/multiplayer/ClientLevel;tickBlockEntities()V"))
+            target = "Lnet/minecraft/client/multiplayer/ClientLevel;tickBlockEntities()V"))
     private void sdm$normalTick(CallbackInfo ci) {
         EcsObjectTicker.normal(LevelEcsAccess.getManager((Level) (Object) this));
     }

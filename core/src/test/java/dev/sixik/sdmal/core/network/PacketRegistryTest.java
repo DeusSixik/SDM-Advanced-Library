@@ -1,8 +1,5 @@
 package dev.sixik.sdmal.core.network;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.mock;
-
 import dev.sixik.sdmal.api.ecs.annotations.EcsData;
 import dev.sixik.sdmal.api.ecs.annotations.EcsPersist;
 import dev.sixik.sdmal.api.ecs.annotations.EcsSync;
@@ -13,16 +10,13 @@ import dev.sixik.sdmal.api.network.PacketContext;
 import dev.sixik.sdmal.api.network.Side;
 import dev.sixik.sdmal.api.network.annotations.NetworkPacket;
 import dev.sixik.sdmal.core.ecs.serialization.NetworkSerialization;
-
 import io.netty.buffer.Unpooled;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,6 +29,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+
 /**
  * Native packet formats, discovery, hostile-input rejection and game-thread dispatch.
  */
@@ -46,6 +43,15 @@ class PacketRegistryTest {
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+    }
+
+    /**
+     * @param types packet fixtures
+     * @return independent packet registry
+     */
+    @SafeVarargs
+    private static PacketRegistry registry(Class<? extends Packet>... types) {
+        return new PacketRegistry(List.of(types));
     }
 
     /**
@@ -382,9 +388,9 @@ class PacketRegistryTest {
                 index,
                 "# fixture\n\n" + Empty.class.getName() + "\n" + Empty.class.getName() + "\n");
         try (var loader =
-                new URLClassLoader(
-                        new java.net.URL[] {directory.toUri().toURL()},
-                        getClass().getClassLoader())) {
+                     new URLClassLoader(
+                             new java.net.URL[]{directory.toUri().toURL()},
+                             getClass().getClassLoader())) {
             var registry = PacketRegistry.discover(loader);
             assertEquals(
                     new Empty(),
@@ -401,20 +407,11 @@ class PacketRegistryTest {
         Files.createDirectories(index.getParent());
         Files.writeString(index, "missing.Packet\n");
         try (var loader =
-                new URLClassLoader(
-                        new java.net.URL[] {directory.toUri().toURL()},
-                        getClass().getClassLoader())) {
+                     new URLClassLoader(
+                             new java.net.URL[]{directory.toUri().toURL()},
+                             getClass().getClassLoader())) {
             assertThrows(IllegalStateException.class, () -> PacketRegistry.discover(loader));
         }
-    }
-
-    /**
-     * @param types packet fixtures
-     * @return independent packet registry
-     */
-    @SafeVarargs
-    private static PacketRegistry registry(Class<? extends Packet>... types) {
-        return new PacketRegistry(List.of(types));
     }
 
     /**
@@ -431,14 +428,16 @@ class PacketRegistryTest {
          * @param context unused fixture context
          */
         @Override
-        public void handle(PacketContext context) {}
+        public void handle(PacketContext context) {
+        }
     }
 
     /**
      * Nested ECS data using an explicit stable key.
      */
     @EcsData
-    private record Data(@EcsSync("value") long value) {}
+    private record Data(@EcsSync("value") long value) {
+    }
 
     /**
      * Generic superclass whose type is resolved in the concrete packet.
@@ -456,30 +455,30 @@ class PacketRegistryTest {
     @NetworkPacket(id = "test:mutable", side = Side.CLIENT)
     private static final class Mutable extends Base<List<String>> implements Packet {
         /**
+         * Static state without a binary adapter.
+         */
+        static final Object STATIC = new Object();
+        /**
          * Serialized scalar fixture.
          */
         int number;
-
         /**
          * Local state without a binary adapter.
          */
         transient Object ignored;
 
         /**
-         * Static state without a binary adapter.
-         */
-        static final Object STATIC = new Object();
-
-        /**
          * Private construction is permitted by cached method handles.
          */
-        private Mutable() {}
+        private Mutable() {
+        }
 
         /**
          * @param context unused fixture context
          */
         @Override
-        public void handle(PacketContext context) {}
+        public void handle(PacketContext context) {
+        }
     }
 
     /**
@@ -491,7 +490,8 @@ class PacketRegistryTest {
          * @param context unused fixture context
          */
         @Override
-        public void handle(PacketContext context) {}
+        public void handle(PacketContext context) {
+        }
     }
 
     /**
@@ -503,7 +503,8 @@ class PacketRegistryTest {
          * @param context unused fixture context
          */
         @Override
-        public void handle(PacketContext context) {}
+        public void handle(PacketContext context) {
+        }
     }
 
     /**
@@ -515,7 +516,8 @@ class PacketRegistryTest {
          * @param context unused fixture context
          */
         @Override
-        public void handle(PacketContext context) {}
+        public void handle(PacketContext context) {
+        }
     }
 
     /**
@@ -527,7 +529,8 @@ class PacketRegistryTest {
          * @param context unused fixture context
          */
         @Override
-        public void handle(PacketContext context) {}
+        public void handle(PacketContext context) {
+        }
     }
 
     /**
@@ -539,13 +542,15 @@ class PacketRegistryTest {
          * @param context unused fixture context
          */
         @Override
-        public void handle(PacketContext context) {}
+        public void handle(PacketContext context) {
+        }
     }
 
     /**
      * Unsupported value made serializable through the fixture adapter.
      */
-    private record Value(int number) {}
+    private record Value(int number) {
+    }
 
     /**
      * Stateless explicit binary format for Value.
@@ -561,7 +566,7 @@ class PacketRegistryTest {
 
         /**
          * @param buffer destination native buffer
-         * @param value test payload
+         * @param value  test payload
          */
         @Override
         public void write(FriendlyByteBuf buffer, Value value) {
@@ -595,13 +600,15 @@ class PacketRegistryTest {
         /**
          * @param value ignored constructor argument
          */
-        NoConstructor(int value) {}
+        NoConstructor(int value) {
+        }
     }
 
     /**
      * Invalid duplicate binary member keys.
      */
-    private record DuplicateKeys(@EcsSync("same") int a, @EcsSync("same") int b) {}
+    private record DuplicateKeys(@EcsSync("same") int a, @EcsSync("same") int b) {
+    }
 
     /**
      * Invalid packet without discovery metadata.
@@ -611,7 +618,8 @@ class PacketRegistryTest {
          * @param context unused fixture context
          */
         @Override
-        public void handle(PacketContext context) {}
+        public void handle(PacketContext context) {
+        }
     }
 
     /**
@@ -643,7 +651,8 @@ class PacketRegistryTest {
          * @param context unused fixture context
          */
         @Override
-        public void handle(PacketContext context) {}
+        public void handle(PacketContext context) {
+        }
     }
 
     /**
@@ -656,7 +665,8 @@ class PacketRegistryTest {
          * @param context unused fixture context
          */
         @Override
-        public void handle(PacketContext context) {}
+        public void handle(PacketContext context) {
+        }
     }
 
     /**

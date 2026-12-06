@@ -18,6 +18,21 @@ import java.util.Objects;
  */
 public interface SnapshotTickableComponent<S, R> {
     /**
+     * Returns the automatic group id for optional explicit dependencies. No generated Java classes
+     * are involved.
+     *
+     * @param componentClass concrete snapshot component class
+     * @return stable scheduler id derived from the binary Java class name
+     */
+    static String systemId(Class<?> componentClass) {
+        Objects.requireNonNull(componentClass, "componentClass");
+        if (!SnapshotTickableComponent.class.isAssignableFrom(componentClass))
+            throw new IllegalArgumentException(
+                    "Not a snapshot-tickable component: " + componentClass.getName());
+        return "sdmal:component/" + componentClass.getName();
+    }
+
+    /**
      * Captures input before worker jobs begin, respecting object sleep and tick intervals.
      *
      * @param context owner-thread context; level() is available for bound worlds
@@ -78,20 +93,5 @@ public interface SnapshotTickableComponent<S, R> {
      */
     default List<String> tickAfter() {
         return ObjectArrayView.of();
-    }
-
-    /**
-     * Returns the automatic group id for optional explicit dependencies. No generated Java classes
-     * are involved.
-     *
-     * @param componentClass concrete snapshot component class
-     * @return stable scheduler id derived from the binary Java class name
-     */
-    static String systemId(Class<?> componentClass) {
-        Objects.requireNonNull(componentClass, "componentClass");
-        if (!SnapshotTickableComponent.class.isAssignableFrom(componentClass))
-            throw new IllegalArgumentException(
-                    "Not a snapshot-tickable component: " + componentClass.getName());
-        return "sdmal:component/" + componentClass.getName();
     }
 }

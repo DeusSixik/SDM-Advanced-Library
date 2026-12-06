@@ -1,24 +1,27 @@
 package dev.sixik.sdmal.core.content;
 
 import dev.sixik.sdmal.api.content.annotations.RegisterContent;
+import dev.sixik.sdmal.api.content.client.RegisteredScreens;
+import dev.sixik.sdmal.api.content.client.SpriteParticleProvider;
 import dev.sixik.sdmal.core.content.client.ClientContentRegistration;
 import dev.sixik.sdmal.core.content.client.ClientContentRuntime;
-import dev.sixik.sdmal.api.content.client.RegisteredScreens;
 import dev.sixik.sdmal.example.content.AnnotatedMenu;
 import dev.sixik.sdmal.example.content.client.AnnotatedMenuScreen;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.MenuType;
 import org.junit.jupiter.api.AfterEach;
@@ -58,6 +61,53 @@ public class ClientContentRegistrationTest {
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+    }
+
+    /** Checks client discovery can pair declarations before native particle registration. */
+    @Test
+    void particleProvider_validatesAgainstDeclaredTypeBeforeRegistryBinding() {
+        var common = registration(TestParticleType.class);
+        assertThrows(IllegalStateException.class, () -> common.particleType("content_extended:particle"));
+        assertDoesNotThrow(() -> client(common, TestParticleProvider.class));
+        assertThrows(IllegalStateException.class,
+                () -> client(registration(TestMenu.class), TestParticleProvider.class));
+    }
+
+    /** Common particle fixture paired with a client provider by id. */
+    @RegisterContent(id = "content_extended:particle")
+    public static class TestParticleType extends SimpleParticleType {
+        /** Creates a simple type with normal distance limits. */
+        public TestParticleType() {
+            super(false);
+        }
+    }
+
+    /** Public client constructor used to validate the matching common declaration. */
+    @RegisterContent(id = "content_extended:particle")
+    public static class TestParticleProvider extends SpriteParticleProvider<TestParticleType> {
+        /** @param sprites atlas sprite set */
+        public TestParticleProvider(SpriteSet sprites) {}
+
+        /** {@inheritDoc} */
+        @Override
+        public net.minecraft.client.particle.Particle createParticle(TestParticleType type,
+                net.minecraft.client.multiplayer.ClientLevel level, double x, double y, double z,
+                double speedX, double speedY, double speedZ
+                //? if >=1.21.11 {
+                /*, net.minecraft.util.RandomSource random
+                *///?}
+        ) {
+            return null;
+        }
+    }
+
+    /**
+     * @param common prepared common declaration plan
+     * @param types  indexed client classes
+     * @return validated client factory plan
+     */
+    private static ClientContentRegistration client(ContentRegistration common, Class<?>... types) {
+        return new ClientContentRegistration(common, Arrays.asList(types));
     }
 
     /**
@@ -228,7 +278,7 @@ public class ClientContentRegistrationTest {
             var screen = org.mockito.ArgumentCaptor.forClass(Screen.class);
             //? if >=26.3 {
             /*verify(minecraft).setScreenAndShow(screen.capture());
-            *///?} else {
+             *///?} else {
             verify(minecraft).setScreen(screen.capture());
             //?}
             assertInstanceOf(PlainScreen.class, screen.getValue());
@@ -237,25 +287,18 @@ public class ClientContentRegistrationTest {
     }
 
     /**
-     * @param common prepared common declaration plan
-     * @param types indexed client classes
-     * @return validated client factory plan
-     */
-    private static ClientContentRegistration client(ContentRegistration common, Class<?>... types) {
-        return new ClientContentRegistration(common, Arrays.asList(types));
-    }
-
-    /**
      * Native superclass screen constructor compatible with the registered concrete menu subclass.
      */
     @RegisterContent(id = "sdmal:annotated_menu")
     public static class BroadScreen extends ContainerScreen {
         /**
-         * @param menu compatible chest-style menu
+         * @param menu      compatible chest-style menu
          * @param inventory player inventory
-         * @param title server title
+         * @param title     server title
          */
-        public BroadScreen(ChestMenu menu, Inventory inventory, Component title) { super(menu, inventory, title); }
+        public BroadScreen(ChestMenu menu, Inventory inventory, Component title) {
+            super(menu, inventory, title);
+        }
     }
 
     /**
@@ -267,7 +310,9 @@ public class ClientContentRegistrationTest {
         /**
          * @param context native renderer context
          */
-        public BaseRenderer(EntityRendererProvider.Context context) { super(context); }
+        public BaseRenderer(EntityRendererProvider.Context context) {
+            super(context);
+        }
     }
 
     /**
@@ -279,10 +324,14 @@ public class ClientContentRegistrationTest {
          * Number of actual renderer instances allocated in this test.
          */
         static int constructions;
+
         /**
          * @param context native renderer context
          */
-        public TestRenderer(EntityRendererProvider.Context context) { super(context); constructions++; }
+        public TestRenderer(EntityRendererProvider.Context context) {
+            super(context);
+            constructions++;
+        }
     }
 
     /**
@@ -293,7 +342,9 @@ public class ClientContentRegistrationTest {
         /**
          * @param context native renderer context
          */
-        public DuplicateRenderer(EntityRendererProvider.Context context) { super(context); }
+        public DuplicateRenderer(EntityRendererProvider.Context context) {
+            super(context);
+        }
     }
 
     /**
@@ -304,7 +355,9 @@ public class ClientContentRegistrationTest {
         /**
          * @param context native renderer context
          */
-        public WrongRenderer(EntityRendererProvider.Context context) { super(context); }
+        public WrongRenderer(EntityRendererProvider.Context context) {
+            super(context);
+        }
     }
 
     /**
@@ -315,7 +368,9 @@ public class ClientContentRegistrationTest {
         /**
          * Deliberately unsupported noarg constructor.
          */
-        public InvalidRenderer() { super(null); }
+        public InvalidRenderer() {
+            super(null);
+        }
     }
 
     /**
@@ -324,11 +379,13 @@ public class ClientContentRegistrationTest {
     @RegisterContent(id = "sdmal:annotated_menu")
     public static class WrongMenu extends TestMenu {
         /**
-         * @param type menu type
-         * @param id window id
+         * @param type      menu type
+         * @param id        window id
          * @param inventory player inventory
          */
-        public WrongMenu(MenuType<?> type, int id, Inventory inventory) { super(type, id, inventory); }
+        public WrongMenu(MenuType<?> type, int id, Inventory inventory) {
+            super(type, id, inventory);
+        }
     }
 
     /**
@@ -339,7 +396,9 @@ public class ClientContentRegistrationTest {
         /**
          * @param title supplied title
          */
-        public PlainScreen(Component title) { super(title); }
+        public PlainScreen(Component title) {
+            super(title);
+        }
     }
 
     /**
@@ -350,7 +409,9 @@ public class ClientContentRegistrationTest {
         /**
          * Supplies its own title.
          */
-        public NoargScreen() { super(Component.literal("Own title")); }
+        public NoargScreen() {
+            super(Component.literal("Own title"));
+        }
     }
 
     /**
@@ -361,6 +422,8 @@ public class ClientContentRegistrationTest {
         /**
          * @param title supplied title
          */
-        public DuplicatePlainScreen(Component title) { super(title); }
+        public DuplicatePlainScreen(Component title) {
+            super(title);
+        }
     }
 }

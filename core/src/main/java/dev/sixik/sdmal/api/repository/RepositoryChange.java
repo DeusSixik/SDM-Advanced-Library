@@ -7,6 +7,17 @@ import java.util.Objects;
  */
 public record RepositoryChange<K>(Kind kind, K key) {
     /**
+     * Validates one change event.
+     *
+     * @param kind event kind
+     * @param key  affected key
+     */
+    public RepositoryChange {
+        Objects.requireNonNull(kind, "kind");
+        Objects.requireNonNull(key, "key");
+    }
+
+    /**
      * Change kinds delivered to repository subscribers.
      */
     public enum Kind {
@@ -18,16 +29,5 @@ public record RepositoryChange<K>(Kind kind, K key) {
          * The key was deleted remotely.
          */
         DELETE
-    }
-
-    /**
-     * Validates one change event.
-     *
-     * @param kind event kind
-     * @param key  affected key
-     */
-    public RepositoryChange {
-        Objects.requireNonNull(kind, "kind");
-        Objects.requireNonNull(key, "key");
     }
 }

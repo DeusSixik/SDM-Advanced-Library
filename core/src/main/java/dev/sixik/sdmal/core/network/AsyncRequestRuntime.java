@@ -6,24 +6,23 @@ import dev.sixik.sdmal.api.network.*;
 import dev.sixik.sdmal.api.network.annotations.NetworkRequest;
 import dev.sixik.sdmal.core.ecs.serialization.NetworkSerialization;
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
-
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
-import org.jetbrains.annotations.ApiStatus;
 
 /**
  * Typed request correlation bound to exact logical connections, including integrated servers.
@@ -122,7 +121,7 @@ public final class AsyncRequestRuntime {
     @SuppressWarnings("unchecked")
     public static <R> CompletableFuture<R> sendToServer(AsyncRequest<R> request) {
         var entry = require(request, Side.SERVER);
-        return (CompletableFuture<R>) (CompletableFuture<?>) send(request, entry, NetworkRuntime.serverPeer());
+        return (CompletableFuture<R>) send(request, entry, NetworkRuntime.serverPeer());
     }
 
     /**
@@ -133,7 +132,7 @@ public final class AsyncRequestRuntime {
         if (!(player instanceof ServerPlayer recipient))
             throw new IllegalArgumentException("Recipient must be a ServerPlayer");
         var entry = require(request, Side.CLIENT);
-        return (CompletableFuture<R>) (CompletableFuture<?>) send(request, entry, NetworkRuntime.playerPeer(recipient));
+        return (CompletableFuture<R>) send(request, entry, NetworkRuntime.playerPeer(recipient));
     }
 
     /**

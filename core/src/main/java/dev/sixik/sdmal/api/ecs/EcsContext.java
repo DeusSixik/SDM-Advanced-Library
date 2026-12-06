@@ -1,7 +1,5 @@
 package dev.sixik.sdmal.api.ecs;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-
 import net.minecraft.world.level.Level;
 
 import java.util.Objects;
@@ -44,47 +42,38 @@ public final class EcsContext {
      * Published slot count per phase; fixes each flush's maximum batch size.
      */
     private final int[] queueSizes = new int[3];
-
-    /**
-     * Lazily allocated action storage; no per-command record or per-batch ObjectArrayList is needed.
-     */
-    private Runnable[] actions;
-
-    /**
-     * Exact-attachment guards corresponding to action slots.
-     */
-    private BooleanSupplier[] guards;
-
-    /**
-     * Earliest manager tick for each allocated slot.
-     */
-    private long[] commandTicks;
-
-    /**
-     * Current-tick deadline bit for each allocated slot.
-     */
-    private boolean[] requiredCommands;
-
-    /**
-     * Target phase ordinal for each allocated slot.
-     */
-    private byte[] commandPhases;
-
-    /**
-     * Intrusive links shared by the free list, private batches and published phase queues.
-     */
-    private int[] nextSlots;
-
-    /**
-     * First free slot, or -1 when the bounded storage is full/not yet allocated.
-     */
-    private int freeHead = -1;
-
     /**
      * Per-computation buffer, also bound during prepare and apply to propagate required deadlines.
      */
     private final ThreadLocal<Batch> currentJob = new ThreadLocal<>();
-
+    /**
+     * Lazily allocated action storage; no per-command record or per-batch ObjectArrayList is needed.
+     */
+    private Runnable[] actions;
+    /**
+     * Exact-attachment guards corresponding to action slots.
+     */
+    private BooleanSupplier[] guards;
+    /**
+     * Earliest manager tick for each allocated slot.
+     */
+    private long[] commandTicks;
+    /**
+     * Current-tick deadline bit for each allocated slot.
+     */
+    private boolean[] requiredCommands;
+    /**
+     * Target phase ordinal for each allocated slot.
+     */
+    private byte[] commandPhases;
+    /**
+     * Intrusive links shared by the free list, private batches and published phase queues.
+     */
+    private int[] nextSlots;
+    /**
+     * First free slot, or -1 when the bounded storage is full/not yet allocated.
+     */
+    private int freeHead = -1;
     /**
      * Last begun manager tick, initially zero.
      */

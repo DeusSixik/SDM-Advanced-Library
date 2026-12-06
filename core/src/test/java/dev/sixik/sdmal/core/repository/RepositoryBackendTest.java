@@ -1,22 +1,14 @@
 package dev.sixik.sdmal.core.repository;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import dev.sixik.sdmal.api.repository.Repositories;
-import dev.sixik.sdmal.api.repository.Repository;
-import dev.sixik.sdmal.api.repository.RepositoryCodec;
-import dev.sixik.sdmal.api.repository.RepositoryDefinition;
-import dev.sixik.sdmal.api.repository.RepositoryStorage;
-
+import dev.sixik.sdmal.api.repository.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class RepositoryBackendTest {
     private static final RepositoryDefinition<String, StoredValue> DEFINITION =
@@ -26,7 +18,8 @@ class RepositoryBackendTest {
                     StoredValue::id,
                     RepositoryCodec.gson(StoredValue.class));
 
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     @Test
     void jsonRepository_roundTripsAndDoesNotUseKeysAsPaths() {
@@ -92,5 +85,6 @@ class RepositoryBackendTest {
         assertThrows(IllegalStateException.class, () -> repository.find("key"));
     }
 
-    private record StoredValue(String id, int amount) {}
+    private record StoredValue(String id, int amount) {
+    }
 }

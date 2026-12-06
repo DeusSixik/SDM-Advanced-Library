@@ -1,17 +1,21 @@
 package dev.sixik.sdmal.core.content;
 
-import dev.sixik.sdmal.api.content.annotations.RegisterContent;
+import dev.sixik.sdmal.api.content.BlockCatalog;
 import dev.sixik.sdmal.api.content.RegisteredEntityBlock;
-
+import dev.sixik.sdmal.api.content.annotations.RegisterContent;
+import it.unimi.dsi.fastutil.objects.Object2ObjectAVLTreeMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 
 import java.lang.reflect.Modifier;
 import java.util.Collection;
 import java.util.Comparator;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.Map;
-import it.unimi.dsi.fastutil.objects.Object2ObjectAVLTreeMap;
+import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * Validated deterministic startup plan; no Minecraft content instances are constructed here.
@@ -52,8 +56,10 @@ final class ContentPlan {
                 throw new IllegalArgumentException(
                         "Content must be a public concrete, non-generic class: " + type.getName());
             var kind = ContentKind.of(type);
-            if ((kind == ContentKind.TAB || kind == ContentKind.ENTITY || kind == ContentKind.MENU)
-                    && !annotation.tab().isEmpty())
+            if (!annotation.tab().isEmpty() && switch (kind) {
+                case ITEM, BLOCK, BLOCK_ENTITY, CATALOG -> false;
+                default -> true;
+            })
                 throw new IllegalArgumentException(
                         "Only item-producing content can belong to a creative tab: " + type.getName());
             var group = groups.computeIfAbsent(annotation.id(), Group::new);
@@ -71,6 +77,8 @@ final class ContentPlan {
                                 + type.getName());
             classes.put(type, annotation.id());
         }
+        var catalogs = groups.values().stream().filter(group -> group.get(ContentKind.CATALOG) != null).toList();
+        for (var catalog : catalogs) describeCatalog(catalog);
         var byTab = new Object2ObjectAVLTreeMap<String, it.unimi.dsi.fastutil.objects.ObjectArrayList<Group>>();
         for (var group : groups.values()) {
             var entity = group.get(ContentKind.BLOCK_ENTITY);
@@ -83,7 +91,7 @@ final class ContentPlan {
                     && !EntityBlock.class.isAssignableFrom(block.type()))
                 throw new IllegalArgumentException(
                         "Block sharing a BlockEntity id must implement EntityBlock or extend"
-                            + " RegisteredEntityBlock: "
+                                + " RegisteredEntityBlock: "
                                 + group.id);
             if (item != null && BlockItem.class.isAssignableFrom(item.type()) && !group.hasBlock())
                 throw new IllegalArgumentException(
@@ -99,8 +107,8 @@ final class ContentPlan {
                     item != null
                             ? item
                             : block != null && !block.tab().isEmpty()
-                                    ? block
-                                    : entity != null ? entity : block;
+                            ? block
+                            : entity != null ? entity : block;
             group.tab = presentation == null ? "" : presentation.tab();
             group.ordinal = presentation == null ? 0 : presentation.ordinal();
             if (!group.tab.isEmpty())
@@ -117,6 +125,32 @@ final class ContentPlan {
     }
 
     /**
+     * Adds the catalog's blocks to the regular registration plan before native registration.
+     *
+     * @param catalogGroup sorted catalog declaration with its namespace and creative tab
+     */
+    private void describeCatalog(Group catalogGroup) {
+        var declaration = catalogGroup.get(ContentKind.CATALOG);
+        BlockCatalog catalog;
+        try {
+            catalog = (BlockCatalog) ContentConstructors.resolve(catalogGroup, ContentKind.CATALOG).invokeExact();
+        } catch (Throwable failure) {
+            throw ContentConstructors.failure(catalogGroup.id, failure);
+        }
+        String prefix = catalogGroup.id.substring(0, catalogGroup.id.indexOf(':') + 1);
+        catalog.describe((path, ordinal, factory) -> {
+            String id = prefix + Objects.requireNonNull(path, "Block catalog path");
+            checkId(id);
+            var group = groups.computeIfAbsent(id, Group::new);
+            if (group.get(ContentKind.BLOCK_ENTITY) != null || group.declarations.putIfAbsent(ContentKind.BLOCK,
+                    new Declaration(Block.class, declaration.tab(), ordinal)) != null) {
+                throw new IllegalArgumentException("Duplicate block id " + id + " in catalog " + catalogGroup.id);
+            }
+            group.catalogFactory = Objects.requireNonNull(factory, "Block factory for " + id);
+        });
+    }
+
+    /**
      * @param id registry identifier
      * @throws IllegalArgumentException if it is not lowercase and namespaced
      */
@@ -128,11 +162,12 @@ final class ContentPlan {
     /**
      * Immutable declaration metadata.
      *
-     * @param type user implementation class
-     * @param tab selected creative tab, or empty
+     * @param type    user implementation class
+     * @param tab     selected creative tab, or empty
      * @param ordinal ascending position
      */
-    record Declaration(Class<?> type, String tab, int ordinal) {}
+    record Declaration(Class<?> type, String tab, int ordinal) {
+    }
 
     /**
      * Corresponding native entries plus presentation metadata for their one inventory item.
@@ -153,6 +188,9 @@ final class ContentPlan {
          * Effective item tab, empty if unlisted.
          */
         String tab;
+
+        /** Factory for a block declared by a catalog, when present. */
+        Function<BlockBehaviour.Properties, ? extends Block> catalogFactory;
 
         /**
          * Effective item position in its tab.

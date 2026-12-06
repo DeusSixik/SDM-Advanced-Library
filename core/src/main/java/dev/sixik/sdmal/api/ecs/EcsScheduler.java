@@ -1,18 +1,13 @@
 package dev.sixik.sdmal.api.ecs;
 
 import dev.sixik.sdmal.core.utils.ObjectArrayView;
-
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executor;
-import java.util.concurrent.ForkJoinPool;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.*;
 
 /**
  * Owner-thread scheduler with cached dependency groups and snapshot-only worker computation.
@@ -34,48 +29,39 @@ public final class EcsScheduler {
      * Stable registration order, changed only between manager ticks.
      */
     private final List<Node> systems = new ObjectArrayList<>();
-
+    /**
+     * Automatic component groups, retained per concrete type until this world's manager is closed.
+     */
+    private final Map<Class<?>, ComponentTickSystem> componentSystems = new Object2ObjectLinkedOpenHashMap<>();
     /**
      * Topological execution groups, rebuilt only after system registration changes.
      */
     private Node[][][] phases = new Node[][][]{new Node[0][], new Node[0][], new Node[0][]};
-
     /**
      * All nodes in topological phase order, used for required predecessor propagation.
      */
     private Node[] ordered = new Node[0];
-
     /**
      * Worker executor; ownership stays with the caller when replaced.
      */
     private Executor executor = ForkJoinPool.commonPool();
-
     /**
      * Maximum optional systems started in each phase; mandatory dependencies do not consume this
      * budget.
      */
     private int optionalBudget = Integer.MAX_VALUE;
-
     /**
      * Whether the cached dependency groups need rebuilding.
      */
     private boolean dirty = true;
-
     /**
      * Permanent shutdown state.
      */
     private boolean closed;
-
     /**
      * Unique traversal stamp for allocation-free optional prerequisite admission.
      */
     private long admissionVisit;
-
-    /**
-     * Automatic component groups, retained per concrete type until this world's manager is closed.
-     */
-    private final Map<Class<?>, ComponentTickSystem> componentSystems = new Object2ObjectLinkedOpenHashMap<>();
-
     /**
      * Increasing stamp for attachment reconciliation, separate from manager tick sequences.
      */
@@ -104,6 +90,50 @@ public final class EcsScheduler {
     EcsScheduler(EcsObjectManager manager) {
         this.manager = manager;
         context = new EcsContext(manager);
+    }
+
+    /**
+     * Adds a recoverable failure without allocating an aggregate on successful ticks.
+     *
+     * @param errors  existing aggregate or null
+     * @param failure current failure
+     * @return aggregate containing this failure
+     */
+    private static EcsObjectException aggregate(EcsObjectException errors, Throwable failure) {
+        if (errors == null) errors = new EcsObjectException("ECS system phase failed");
+        errors.addSuppressed(failure);
+        return errors;
+    }
+
+    /**
+     * Finds a stable topological order of explicit dependencies, preferring registration order.
+     *
+     * @param nodes systems of one phase
+     * @param edges explicit dependency adjacency
+     * @return node indices in stable dependency order
+     * @throws IllegalStateException if explicit dependencies contain a cycle
+     */
+    private static int[] topological(List<Node> nodes, boolean[][] edges) {
+        int[] result = new int[nodes.size()];
+        int[] incoming = new int[nodes.size()];
+        boolean[] used = new boolean[nodes.size()];
+        for (boolean[] row : edges) for (int i = 0; i < row.length; i++) if (row[i]) incoming[i]++;
+        for (int position = 0; position < result.length; position++) {
+            int found = -1;
+            for (int i = 0; i < used.length; i++)
+                if (!used[i] && incoming[i] == 0) {
+                    found = i;
+                    break;
+                }
+            if (found < 0)
+                throw new IllegalStateException(
+                        "Cyclic ECS system dependencies: "
+                                + nodes.stream().map(node -> node.id).toList());
+            used[found] = true;
+            result[position] = found;
+            for (int i = 0; i < used.length; i++) if (edges[found][i]) incoming[i]--;
+        }
+        return result;
     }
 
     /**
@@ -600,19 +630,6 @@ public final class EcsScheduler {
     }
 
     /**
-     * Adds a recoverable failure without allocating an aggregate on successful ticks.
-     *
-     * @param errors  existing aggregate or null
-     * @param failure current failure
-     * @return aggregate containing this failure
-     */
-    private static EcsObjectException aggregate(EcsObjectException errors, Throwable failure) {
-        if (errors == null) errors = new EcsObjectException("ECS system phase failed");
-        errors.addSuppressed(failure);
-        return errors;
-    }
-
-    /**
      * Ends the phase context after POST, including ticks with reported recoverable failures.
      */
     void end() {
@@ -688,37 +705,6 @@ public final class EcsScheduler {
     }
 
     /**
-     * Finds a stable topological order of explicit dependencies, preferring registration order.
-     *
-     * @param nodes systems of one phase
-     * @param edges explicit dependency adjacency
-     * @return node indices in stable dependency order
-     * @throws IllegalStateException if explicit dependencies contain a cycle
-     */
-    private static int[] topological(List<Node> nodes, boolean[][] edges) {
-        int[] result = new int[nodes.size()];
-        int[] incoming = new int[nodes.size()];
-        boolean[] used = new boolean[nodes.size()];
-        for (boolean[] row : edges) for (int i = 0; i < row.length; i++) if (row[i]) incoming[i]++;
-        for (int position = 0; position < result.length; position++) {
-            int found = -1;
-            for (int i = 0; i < used.length; i++)
-                if (!used[i] && incoming[i] == 0) {
-                    found = i;
-                    break;
-                }
-            if (found < 0)
-                throw new IllegalStateException(
-                        "Cyclic ECS system dependencies: "
-                                + nodes.stream().map(node -> node.id).toList());
-            used[found] = true;
-            result[position] = found;
-            for (int i = 0; i < used.length; i++) if (edges[found][i]) incoming[i]--;
-        }
-        return result;
-    }
-
-    /**
      * Releases commands and system references without taking ownership of external worker
      * executors.
      */
@@ -788,17 +774,14 @@ public final class EcsScheduler {
          * Explicit budget-deferral permission.
          */
         final boolean deferrable;
-
-        /**
-         * Predecessors populated when dependency groups are rebuilt.
-         */
-        Node[] parents = new Node[0];
-
         /**
          * Reused private command buffer.
          */
         final EcsContext.Batch batch = new EcsContext.Batch();
-
+        /**
+         * Predecessors populated when dependency groups are rebuilt.
+         */
+        Node[] parents = new Node[0];
         /**
          * Current scheduling status.
          */

@@ -2,7 +2,6 @@ package dev.sixik.sdmal.example.ecs.multiblock;
 
 import dev.sixik.sdmal.api.ecs.EcsObject;
 import dev.sixik.sdmal.api.ecs.minecraft.blockentity.EcsBlockEntity;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -17,9 +16,9 @@ public final class MultiblockControllerBlockEntity extends EcsBlockEntity {
     /**
      * Creates the registered controller shell without accessing a world in its constructor.
      *
-     * @param type registered type accepting the controller block
+     * @param type     registered type accepting the controller block
      * @param position controller coordinate
-     * @param state controller state
+     * @param state    controller state
      */
     public MultiblockControllerBlockEntity(
             BlockEntityType<?> type, BlockPos position, BlockState state) {

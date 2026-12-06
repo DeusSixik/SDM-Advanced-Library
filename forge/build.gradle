@@ -45,6 +45,11 @@ tasks.named('jar', Jar) {
     if (obfuscated) { archiveClassifier = 'dev' }
 }
 def productionJar = tasks.named('jar')
+if (!obfuscated) {
+    // Modern Forge scans the classpath entry containing mods.toml for the mod classes.
+    // The mod JAR already contains the relocated repository drivers.
+    sourceSets.main.runtimeClasspath = files(productionJar, configurations.runtimeClasspath - configurations.repositoryDrivers)
+}
 if (obfuscated) {
     dependencies { annotationProcessor 'org.spongepowered:mixin:0.8.7:processor' }
     def mixinMappings = tasks.register('prepareMixinMappings', PrepareMixinMappings) {
@@ -101,9 +106,4 @@ if (obfuscated) {
     productionJar = tasks.named('renameJar')
     tasks.named('assemble') { dependsOn productionJar }
 }
-tasks.register('buildAndCollect', Copy) {
-    group = 'build'
-    dependsOn tasks.named('build')
-    from productionJar, tasks.named('sourcesJar')
-    into rootProject.layout.buildDirectory.dir("libs/${mod_version}")
-}
+registerPublishedArtifacts("sdmal-forge-${mc}", productionJar, tasks.named('sourcesJar'))

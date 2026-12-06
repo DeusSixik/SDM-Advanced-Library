@@ -1,10 +1,15 @@
 package dev.sixik.sdmal.core.content.client;
 
 import dev.sixik.sdmal.api.content.annotations.RegisterContent;
+import dev.sixik.sdmal.api.content.client.SpriteParticleProvider;
 import dev.sixik.sdmal.core.content.ContentRegistration;
 import it.unimi.dsi.fastutil.objects.Object2ObjectAVLTreeMap;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.network.chat.Component;
@@ -21,6 +26,8 @@ import java.lang.reflect.Modifier;
 import java.util.Collection;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Client-only screen and renderer factories. This class is referenced exclusively by client loader
@@ -44,6 +51,14 @@ public final class ClientContentRegistration {
      * Standalone screen constructors; these have no common MenuType counterpart.
      */
     private final Map<String, MethodHandle> standaloneScreens = new Object2ObjectAVLTreeMap<>();
+    /** Ordered constructors for declared key mappings. */
+    private final Map<String, MethodHandle> keyMappingConstructors = new Object2ObjectAVLTreeMap<>();
+    /** Ordered sprite provider factories bound to common particle ids. */
+    private final Map<String, MethodHandle> particleProviders = new Object2ObjectAVLTreeMap<>();
+    /** Registered key mappings, present after the native controls event. */
+    private Map<String, KeyMapping> keyMappings;
+    /** Whether particle providers have been submitted to the native loader. */
+    private boolean particleProvidersEnlisted;
     /**
      * Client class-to-id lookups without generated Java references.
      */
@@ -61,7 +76,7 @@ public final class ClientContentRegistration {
      * Validates every client factory before publishing any binding.
      *
      * @param common common annotated menu/entity registration
-     * @param types classes loaded exclusively from the client index
+     * @param types  classes loaded exclusively from the client index
      */
     public ClientContentRegistration(ContentRegistration common, Collection<Class<?>> types) {
         this.common = java.util.Objects.requireNonNull(common, "common");
@@ -86,7 +101,7 @@ public final class ClientContentRegistration {
                 } else if (EntityRenderer.class.isAssignableFrom(type)) {
                     ClientContentTypes.requireCompatible(type, EntityRenderer.class, common.entityClass(id));
                     constructor = MethodHandles.publicLookup().findConstructor(type,
-                            MethodType.methodType(void.class, EntityRendererProvider.Context.class))
+                                    MethodType.methodType(void.class, EntityRendererProvider.Context.class))
                             .asType(MethodType.methodType(EntityRenderer.class, EntityRendererProvider.Context.class));
                     destination = renderers;
                 } else if (Screen.class.isAssignableFrom(type)) {
@@ -95,12 +110,25 @@ public final class ClientContentRegistration {
                                 .asType(MethodType.methodType(Screen.class, Component.class));
                     } catch (NoSuchMethodException noTitle) {
                         constructor = MethodHandles.dropArguments(MethodHandles.publicLookup().unreflectConstructor(
-                                type.getConstructor()).asType(MethodType.methodType(Screen.class)),
+                                        type.getConstructor()).asType(MethodType.methodType(Screen.class)),
                                 0, Component.class);
                     }
                     destination = standaloneScreens;
+                } else if (KeyMapping.class.isAssignableFrom(type)) {
+                    constructor = MethodHandles.publicLookup().unreflectConstructor(type.getConstructor())
+                            .asType(MethodType.methodType(KeyMapping.class));
+                    destination = keyMappingConstructors;
+                } else if (SpriteParticleProvider.class.isAssignableFrom(type)) {
+                    Class<?> particle = common.particleClass(id);
+                    if (!SimpleParticleType.class.isAssignableFrom(particle)) {
+                        throw new IllegalArgumentException("Sprite particle provider requires a matching SimpleParticleType: " + id);
+                    }
+                    ClientContentTypes.requireCompatible(type, SpriteParticleProvider.class, particle);
+                    constructor = MethodHandles.publicLookup().unreflectConstructor(type.getConstructor(SpriteSet.class))
+                            .asType(MethodType.methodType(ParticleProvider.class, SpriteSet.class));
+                    destination = particleProviders;
                 } else {
-                    throw new IllegalArgumentException("Client content must extend Screen or EntityRenderer: " + type.getName());
+                    throw new IllegalArgumentException("Unsupported annotated client content: " + type.getName());
                 }
                 if ((destination == screens && standaloneScreens.containsKey(id))
                         || (destination == standaloneScreens && screens.containsKey(id))) {
@@ -114,38 +142,6 @@ public final class ClientContentRegistration {
                 throw new IllegalArgumentException("Unsupported client content constructor: " + type.getName(), failure);
             }
         }
-    }
-
-    /**
-     * Constructs a standalone screen; menu screens must be opened by the server's MenuProvider.
-     *
-     * @param id indexed standalone screen id
-     * @param title caller-supplied title, ignored by a noarg constructor
-     * @return newly constructed client screen
-     */
-    public Screen newScreen(String id, Component title) {
-        MethodHandle constructor = standaloneScreens.get(id);
-        if (constructor == null) {
-            throw new IllegalArgumentException("Unknown standalone screen id: " + id);
-        }
-        java.util.Objects.requireNonNull(title, "title");
-        try {
-            return (Screen) constructor.invokeExact(title);
-        } catch (Throwable cause) {
-            throw failure(id, cause);
-        }
-    }
-
-    /**
-     * @param type indexed client declaration
-     * @return stable annotation id
-     */
-    public String id(Class<?> type) {
-        String id = ids.get(type);
-        if (id == null) {
-            throw new IllegalArgumentException("Unknown indexed client content: " + type.getName());
-        }
-        return id;
     }
 
     /**
@@ -178,17 +174,52 @@ public final class ClientContentRegistration {
     }
 
     /**
-     * Menu screen factory independent of each loader's lifecycle callback signature.
+     * Preserves fatal runtime failures while adding the failing content identity to user errors.
+     *
+     * @param id    screen or renderer id
+     * @param cause constructor failure
+     * @return contextual client factory error
      */
-    @FunctionalInterface
-    public interface ScreenFactory {
-        /**
-         * @param menu matching native menu instance
-         * @param inventory local player inventory
-         * @param title server-supplied menu title
-         * @return newly constructed container screen
-         */
-        AbstractContainerScreen<AbstractContainerMenu> create(AbstractContainerMenu menu, Inventory inventory, Component title);
+    private static RuntimeException failure(String id, Throwable cause) {
+        if (cause instanceof VirtualMachineError fatal) {
+            throw fatal;
+        }
+        if (cause instanceof LinkageError fatal) {
+            throw fatal;
+        }
+        return new IllegalStateException("Cannot construct automatic client content " + id, cause);
+    }
+
+    /**
+     * Constructs a standalone screen; menu screens must be opened by the server's MenuProvider.
+     *
+     * @param id    indexed standalone screen id
+     * @param title caller-supplied title, ignored by a noarg constructor
+     * @return newly constructed client screen
+     */
+    public Screen newScreen(String id, Component title) {
+        MethodHandle constructor = standaloneScreens.get(id);
+        if (constructor == null) {
+            throw new IllegalArgumentException("Unknown standalone screen id: " + id);
+        }
+        java.util.Objects.requireNonNull(title, "title");
+        try {
+            return (Screen) constructor.invokeExact(title);
+        } catch (Throwable cause) {
+            throw failure(id, cause);
+        }
+    }
+
+    /**
+     * @param type indexed client declaration
+     * @return stable annotation id
+     */
+    public String id(Class<?> type) {
+        String id = ids.get(type);
+        if (id == null) {
+            throw new IllegalArgumentException("Unknown indexed client content: " + type.getName());
+        }
+        return id;
     }
 
     /**
@@ -241,19 +272,76 @@ public final class ClientContentRegistration {
     }
 
     /**
-     * Preserves fatal runtime failures while adding the failing content identity to user errors.
+     * Binds sprite providers once and lets the loader supply the sprite set from the particle atlas.
      *
-     * @param id screen or renderer id
-     * @param cause constructor failure
-     * @return contextual client factory error
+     * @param output native sprite provider registration bridge
      */
-    private static RuntimeException failure(String id, Throwable cause) {
-        if (cause instanceof VirtualMachineError fatal) {
-            throw fatal;
+    @SuppressWarnings("unchecked")
+    public void enlistParticleProviders(
+            BiConsumer<SimpleParticleType, Function<SpriteSet, ParticleProvider<SimpleParticleType>>> output) {
+        if (particleProvidersEnlisted) throw new IllegalStateException("Automatic particle providers are already registered");
+        particleProvidersEnlisted = true;
+        particleProviders.forEach((id, constructor) -> output.accept((SimpleParticleType) common.particleType(id), sprites -> {
+            try {
+                return (ParticleProvider<SimpleParticleType>) constructor.invokeExact(sprites);
+            } catch (Throwable cause) {
+                throw failure(id, cause);
+            }
+        }));
+    }
+
+    /**
+     * Constructs and registers each indexed key mapping during client initialization.
+     * @param output native key mapping registration
+     * @throws IllegalStateException if this method was already called
+     */
+    public void enlistKeyMappings(Consumer<KeyMapping> output) {
+        if (keyMappings != null) {
+            throw new IllegalStateException("Automatic key mappings are already registered");
         }
-        if (cause instanceof LinkageError fatal) {
-            throw fatal;
+        var mappings = new Object2ObjectAVLTreeMap<String, KeyMapping>();
+        for (var entry : keyMappingConstructors.entrySet()) {
+            try {
+                KeyMapping mapping = (KeyMapping) entry.getValue().invokeExact();
+                mappings.put(entry.getKey(), mapping);
+            } catch (Throwable cause) {
+                throw failure(entry.getKey(), cause);
+            }
         }
-        return new IllegalStateException("Cannot construct automatic client content " + id, cause);
+        mappings.values().forEach(output);
+        keyMappings = mappings;
+    }
+
+    /**
+     * Resolves a registered key mapping by implementation type.
+     * @param type indexed mapping class
+     * @param <T> mapping implementation
+     * @return registered key mapping
+     * @throws IllegalStateException if client registration has not run
+     * @throws IllegalArgumentException if the type is unknown or is another kind of client content
+     */
+    public <T extends KeyMapping> T keyMapping(Class<T> type) {
+        if (keyMappings == null) {
+            throw new IllegalStateException("Automatic key mappings have not been registered");
+        }
+        KeyMapping mapping = keyMappings.get(id(type));
+        if (!type.isInstance(mapping)) {
+            throw new IllegalArgumentException("Unknown automatic key mapping: " + type.getName());
+        }
+        return type.cast(mapping);
+    }
+
+    /**
+     * Menu screen factory independent of each loader's lifecycle callback signature.
+     */
+    @FunctionalInterface
+    public interface ScreenFactory {
+        /**
+         * @param menu      matching native menu instance
+         * @param inventory local player inventory
+         * @param title     server-supplied menu title
+         * @return newly constructed container screen
+         */
+        AbstractContainerScreen<AbstractContainerMenu> create(AbstractContainerMenu menu, Inventory inventory, Component title);
     }
 }

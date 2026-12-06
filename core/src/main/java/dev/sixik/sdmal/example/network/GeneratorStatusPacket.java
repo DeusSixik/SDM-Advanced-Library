@@ -5,7 +5,6 @@ import dev.sixik.sdmal.api.network.Packet;
 import dev.sixik.sdmal.api.network.PacketContext;
 import dev.sixik.sdmal.api.network.Side;
 import dev.sixik.sdmal.api.network.annotations.NetworkPacket;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 

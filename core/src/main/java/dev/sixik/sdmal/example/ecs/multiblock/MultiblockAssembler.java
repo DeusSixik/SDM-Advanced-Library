@@ -14,15 +14,16 @@ final class MultiblockAssembler {
     /**
      * Prevents utility construction.
      */
-    private MultiblockAssembler() {}
+    private MultiblockAssembler() {
+    }
 
     /**
      * Attempts to assemble a live controller's nine required parts without loading chunks or
      * replacing obstacles.
      *
-     * @param level server world, accessed on its owner thread
+     * @param level      server world, accessed on its owner thread
      * @param controller exact installed controller shell
-     * @param player player whose build permissions apply to every required position
+     * @param player     player whose build permissions apply to every required position
      * @return localized outcome; a preflight failure never places any block
      */
     static Result assemble(Level level, MultiblockControllerBlockEntity controller, Player player) {

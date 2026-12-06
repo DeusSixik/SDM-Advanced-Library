@@ -26,7 +26,8 @@ public final class ClientContentRuntime {
     /**
      * Prevents construction.
      */
-    private ClientContentRuntime() {}
+    private ClientContentRuntime() {
+    }
 
     /**
      * Loads and validates client declarations without initializing user static fields.

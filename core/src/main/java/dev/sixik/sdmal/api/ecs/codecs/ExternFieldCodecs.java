@@ -15,15 +15,15 @@ import net.minecraft.world.level.ChunkPos;
 public final class ExternFieldCodecs {
 
     /**
+     * Section origin at X=Y=Z=0, used as a reusable default position.
+     */
+    private static final SectionPos SECTION_POS_ZERO = SectionPos.of(0, 0, 0);
+
+    /**
      * Prevents construction of this stateless codec catalog.
      */
     private ExternFieldCodecs() {
     }
-
-    /**
-     * Section origin at X=Y=Z=0, used as a reusable default position.
-     */
-    private static final SectionPos SECTION_POS_ZERO = SectionPos.of(0, 0, 0);
 
     /**
      * Returns the shared Minecraft identifier codec with invalid-NBT fallback.
@@ -59,6 +59,34 @@ public final class ExternFieldCodecs {
      */
     public static FieldCodec<SectionPos> sectionPos() {
         return SectionPosCodec.INSTANCE;
+    }
+
+    /**
+     * Packs a chunk position using the version's standard Minecraft representation.
+     *
+     * @param position chunk coordinates, non-null
+     * @return packed X/Z coordinates in a long
+     */
+    private static long packChunk(ChunkPos position) {
+        //? if >=26.1 {
+        /*return position.pack();
+         *///?} else {
+        return position.toLong();
+        //?}
+    }
+
+    /**
+     * Unpacks the standard Minecraft chunk representation.
+     *
+     * @param packed packed X/Z chunk coordinates
+     * @return decoded chunk position, never null
+     */
+    private static ChunkPos unpackChunk(long packed) {
+        //? if >=26.1 {
+        /*return ChunkPos.unpack(packed);
+         *///?} else {
+        return new ChunkPos(packed);
+        //?}
     }
 
     /**
@@ -292,33 +320,5 @@ public final class ExternFieldCodecs {
         public SectionPos fromNetwork(FriendlyByteBuf buf) {
             return SectionPos.of(buf.readLong());
         }
-    }
-
-    /**
-     * Packs a chunk position using the version's standard Minecraft representation.
-     *
-     * @param position chunk coordinates, non-null
-     * @return packed X/Z coordinates in a long
-     */
-    private static long packChunk(ChunkPos position) {
-        //? if >=26.1 {
-        /*return position.pack();
-         *///?} else {
-        return position.toLong();
-        //?}
-    }
-
-    /**
-     * Unpacks the standard Minecraft chunk representation.
-     *
-     * @param packed packed X/Z chunk coordinates
-     * @return decoded chunk position, never null
-     */
-    private static ChunkPos unpackChunk(long packed) {
-        //? if >=26.1 {
-        /*return ChunkPos.unpack(packed);
-         *///?} else {
-        return new ChunkPos(packed);
-        //?}
     }
 }

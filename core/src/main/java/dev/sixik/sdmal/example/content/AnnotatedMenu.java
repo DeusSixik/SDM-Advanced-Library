@@ -1,12 +1,12 @@
 package dev.sixik.sdmal.example.content;
 
 import dev.sixik.sdmal.api.content.annotations.RegisterContent;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.server.level.ServerPlayer;
 
 /**
  * One-row example container using an injected registered type on both physical sides.
@@ -17,8 +17,8 @@ public final class AnnotatedMenu extends ChestMenu {
     /**
      * Creates the client/server inventory layout without manual MenuType fields.
      *
-     * @param type automatically registered native menu type
-     * @param windowId native container synchronization id
+     * @param type      automatically registered native menu type
+     * @param windowId  native container synchronization id
      * @param inventory opening player's inventory
      */
     public AnnotatedMenu(MenuType<?> type, int windowId, Inventory inventory) {

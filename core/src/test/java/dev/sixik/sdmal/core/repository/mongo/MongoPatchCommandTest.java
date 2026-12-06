@@ -79,10 +79,11 @@ class MongoPatchCommandTest {
     }
 
     /**
-     * @param id stable application key
-     * @param amount changed numeric field
+     * @param id        stable application key
+     * @param amount    changed numeric field
      * @param unchanged large field excluded from the update command
-     * @param note field removed through a native unset operator
+     * @param note      field removed through a native unset operator
      */
-    private record Value(String id, int amount, String unchanged, String note) {}
+    private record Value(String id, int amount, String unchanged, String note) {
+    }
 }

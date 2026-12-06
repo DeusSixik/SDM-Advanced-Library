@@ -22,14 +22,14 @@ import java.util.concurrent.TimeUnit;
 @Fork(1)
 public class RecipeBenchmark {
     /**
+     * Monitor shared by the traditional serialized scan baseline.
+     */
+    private final Object lock = new Object();
+    /**
      * Category size, covering small and larger machine recipe sets.
      */
     @Param({"256", "4096"})
     public int recipes;
-    /**
-     * Monitor shared by the traditional serialized scan baseline.
-     */
-    private final Object lock = new Object();
     /**
      * Read-only linear reference, sorted by recipe id.
      */
@@ -58,7 +58,7 @@ public class RecipeBenchmark {
     public void setup() {
         var linearType = RecipeType.<Input, Data>of("bench:linear", (r, i) -> r.item() == i.item());
         indexedType = RecipeType.indexed("bench:indexed", (r, i) -> r.item() == i.item(),
-                Input::item, r -> new int[] {r.item()});
+                Input::item, r -> new int[]{r.item()});
         var linearEntries = new ObjectArrayList<RecipeEntry<?>>();
         var indexedEntries = new ObjectArrayList<RecipeEntry<?>>();
         for (int index = 0; index < recipes; index++) {
@@ -91,26 +91,35 @@ public class RecipeBenchmark {
      * @return equivalent lock-free linear category match
      */
     @Benchmark
-    public RecipeEntry<Data> snapshotLinear() { return linear.first(input); }
+    public RecipeEntry<Data> snapshotLinear() {
+        return linear.first(input);
+    }
 
     /**
      * @return primitive-indexed match using an already captured generation
      */
     @Benchmark
-    public RecipeEntry<Data> snapshotIndexed() { return indexed.first(input); }
+    public RecipeEntry<Data> snapshotIndexed() {
+        return indexed.first(input);
+    }
 
     /**
      * @return primitive-indexed match including one volatile snapshot read
      */
     @Benchmark
-    public RecipeEntry<Data> managerIndexed() { return manager.first(indexedType, input); }
+    public RecipeEntry<Data> managerIndexed() {
+        return manager.first(indexedType, input);
+    }
 
     /**
      * @param item immutable detached native-like item id
      */
-    public record Input(int item) {}
+    public record Input(int item) {
+    }
+
     /**
      * @param item immutable accepted item id
      */
-    public record Data(int item) {}
+    public record Data(int item) {
+    }
 }

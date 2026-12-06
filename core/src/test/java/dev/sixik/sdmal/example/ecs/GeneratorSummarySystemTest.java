@@ -3,12 +3,17 @@ package dev.sixik.sdmal.example.ecs;
 import dev.sixik.sdmal.api.ecs.EcsObjectManager;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** Ensures the copyable parallel example uses detached data and respects its own scheduling and activity filter. */
+/**
+ * Ensures the copyable parallel example uses detached data and respects its own scheduling and activity filter.
+ */
 class GeneratorSummarySystemTest {
-    /** NORMAL observes preceding state, while automatic generator batches commit in POST. */
-    @Test void summary_readsOnlyAwakeGeneratorsAndPublishesInItsScheduledTick() {
+    /**
+     * NORMAL observes preceding state, while automatic generator batches commit in POST.
+     */
+    @Test
+    void summary_readsOnlyAwakeGeneratorsAndPublishesInItsScheduledTick() {
         dev.sixik.sdmal.api.ecs.ComponentRegistry.instance().registerAnnotated(GeneratorComponent.class);
         try (var manager = new EcsObjectManager()) {
             var awake = manager.create();

@@ -1,12 +1,11 @@
 package dev.sixik.sdmal.example.ecs;
 
-import dev.sixik.sdmal.api.ecs.EcsObject;
 import dev.sixik.sdmal.api.ecs.ComponentRegistry;
 import dev.sixik.sdmal.api.ecs.ComponentType;
+import dev.sixik.sdmal.api.ecs.EcsObject;
 import dev.sixik.sdmal.api.ecs.EcsObjectManager;
 import dev.sixik.sdmal.api.ecs.annotations.EcsComponent;
 import dev.sixik.sdmal.api.ecs.minecraft.LevelEcsAccess;
-
 import net.minecraft.server.level.ServerLevel;
 
 /**

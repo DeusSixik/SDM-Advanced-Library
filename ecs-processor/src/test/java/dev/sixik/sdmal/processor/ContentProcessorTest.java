@@ -1,21 +1,20 @@
 package dev.sixik.sdmal.processor;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaFileObject;
+import javax.tools.ToolProvider;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import javax.tools.DiagnosticCollector;
-import javax.tools.JavaFileObject;
-import javax.tools.ToolProvider;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Compiles independent consumer sources to validate constructors, categories, ids and incremental
@@ -23,15 +22,14 @@ import javax.tools.ToolProvider;
  */
 class ContentProcessorTest {
     /**
-     * Temporary consumer project.
-     */
-    @TempDir Path directory;
-
-    /**
      * Runtime annotation import namespace.
      */
     private static final String API = "dev.sixik.sdmal.api.content";
-
+    /**
+     * Temporary consumer project.
+     */
+    @TempDir
+    Path directory;
     /**
      * Diagnostics from the most recent compiler invocation.
      */
@@ -54,25 +52,40 @@ class ContentProcessorTest {
                         + " @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE)"
                         + " public @interface RegisterContent { String id(); String tab() default"
                         + " \"\"; int ordinal() default 0; }");
+        source(API + ".annotations.MenuOpeningData",
+                "package " + API + ".annotations; public @interface MenuOpeningData { Class<?> value(); }");
+        source("net.minecraft.network.RegistryFriendlyByteBuf",
+                "package net.minecraft.network; public class RegistryFriendlyByteBuf {}");
+        source("net.minecraft.network.codec.StreamCodec",
+                "package net.minecraft.network.codec; public interface StreamCodec<B,D> {}");
+        source(API + ".BlockCatalog", "package " + API + "; public interface BlockCatalog {}");
+        source(API + ".ChunkGeneratorContent", "package " + API + "; public interface ChunkGeneratorContent {}");
+        source("net.minecraft.core.particles.ParticleType", "package net.minecraft.core.particles; public class ParticleType {} ");
+        source("net.minecraft.world.effect.MobEffect", "package net.minecraft.world.effect; public class MobEffect {} ");
+        source("net.minecraft.client.particle.SpriteSet", "package net.minecraft.client.particle; public interface SpriteSet {} ");
+        source(API + ".client.SpriteParticleProvider", "package " + API + ".client; public class SpriteParticleProvider {} ");
         source(API + ".ContentTab", "package " + API + "; public interface ContentTab {}");
+        source(API + ".CommandContent", "package " + API + "; public interface CommandContent {}");
+        source("dev.sixik.sdmal.api.recipes.minecraft.RecipeContent",
+                "package dev.sixik.sdmal.api.recipes.minecraft; public interface RecipeContent<R> {}");
         source(
                 "net.minecraft.world.item.Item",
                 "package net.minecraft.world.item; public class Item { public static class"
-                    + " Properties {} public Item(Properties p) {} }");
+                        + " Properties {} public Item(Properties p) {} }");
         source(
                 "net.minecraft.world.level.block.state.BlockBehaviour",
                 "package net.minecraft.world.level.block.state; public class BlockBehaviour {"
-                    + " public static class Properties {} }");
+                        + " public static class Properties {} }");
         source(
                 "net.minecraft.world.level.block.Block",
                 "package net.minecraft.world.level.block; public class Block { public"
-                    + " Block(net.minecraft.world.level.block.state.BlockBehaviour.Properties p) {}"
-                    + " }");
+                        + " Block(net.minecraft.world.level.block.state.BlockBehaviour.Properties p) {}"
+                        + " }");
         source(
                 "net.minecraft.world.item.BlockItem",
                 "package net.minecraft.world.item; public class BlockItem extends Item { public"
-                    + " BlockItem(net.minecraft.world.level.block.Block b, Properties p) {"
-                    + " super(p); } }");
+                        + " BlockItem(net.minecraft.world.level.block.Block b, Properties p) {"
+                        + " super(p); } }");
         source(
                 "net.minecraft.core.BlockPos",
                 "package net.minecraft.core; public class BlockPos {}");
@@ -82,12 +95,12 @@ class ContentProcessorTest {
         source(
                 "net.minecraft.world.level.block.entity.BlockEntityType",
                 "package net.minecraft.world.level.block.entity; public class BlockEntityType<T>"
-                    + " {}");
+                        + " {}");
         source(
                 "net.minecraft.world.level.block.entity.BlockEntity",
                 "package net.minecraft.world.level.block.entity; public class BlockEntity { public"
-                    + " BlockEntity(BlockEntityType<?> t, net.minecraft.core.BlockPos p,"
-                    + " net.minecraft.world.level.block.state.BlockState s) {} }");
+                        + " BlockEntity(BlockEntityType<?> t, net.minecraft.core.BlockPos p,"
+                        + " net.minecraft.world.level.block.state.BlockState s) {} }");
         source("net.minecraft.world.level.Level", "package net.minecraft.world.level; public class Level {}");
         source("net.minecraft.world.entity.EntityType", "package net.minecraft.world.entity; public class EntityType<T> {}");
         source("net.minecraft.world.entity.Entity", "package net.minecraft.world.entity; public class Entity { public Entity(EntityType<?> t, net.minecraft.world.level.Level l) {} }");
@@ -97,10 +110,117 @@ class ContentProcessorTest {
         source("net.minecraft.world.inventory.MenuType", "package net.minecraft.world.inventory; public class MenuType<T> {}");
         source("net.minecraft.world.inventory.AbstractContainerMenu", "package net.minecraft.world.inventory; public class AbstractContainerMenu { public AbstractContainerMenu(MenuType<?> t, int id) {} }");
         source("net.minecraft.network.chat.Component", "package net.minecraft.network.chat; public class Component {}");
+        source("net.minecraft.client.KeyMapping", "package net.minecraft.client; public class KeyMapping {}");
         source("net.minecraft.client.gui.screens.Screen", "package net.minecraft.client.gui.screens; public class Screen { public Screen(net.minecraft.network.chat.Component title) {} }");
         source("net.minecraft.client.gui.screens.inventory.AbstractContainerScreen", "package net.minecraft.client.gui.screens.inventory; public class AbstractContainerScreen<T extends net.minecraft.world.inventory.AbstractContainerMenu> { public AbstractContainerScreen(T m, net.minecraft.world.entity.player.Inventory i, net.minecraft.network.chat.Component c) {} }");
         source("net.minecraft.client.renderer.entity.EntityRendererProvider", "package net.minecraft.client.renderer.entity; public interface EntityRendererProvider { public class Context {} }");
         source("net.minecraft.client.renderer.entity.EntityRenderer", "package net.minecraft.client.renderer.entity; public class EntityRenderer<T extends net.minecraft.world.entity.Entity> { public EntityRenderer(EntityRendererProvider.Context c) {} }");
+    }
+
+    /**
+     * A typed recipe declaration belongs to the common index.
+     *
+     * @throws IOException if fixture IO fails
+     */
+    @Test
+    void compile_recipeContent_emitsCommonIndex() throws IOException {
+        source("consumer.Alloy", unit("consumer:alloy", "",
+                "public class Alloy implements dev.sixik.sdmal.api.recipes.minecraft.RecipeContent<Alloy.Recipe> { public static class Recipe {} }"));
+        assertTrue(compile(), messages());
+        assertEquals("consumer.Alloy\n", Files.readString(index()));
+        assertEquals("", Files.readString(clientIndex()));
+    }
+
+    /**
+     * Command classes must be reachable on dedicated servers.
+     *
+     * @throws IOException if a fixture or the output index cannot be read
+     */
+    @Test
+    void compile_commandContent_emitsCommonIndex() throws IOException {
+        source("consumer.Commands", unit("consumer:commands", "",
+                "public class Commands implements " + API + ".CommandContent {}"));
+        assertTrue(compile(), messages());
+        assertEquals("consumer.Commands\n", Files.readString(index()));
+        assertEquals("", Files.readString(clientIndex()));
+    }
+
+    /**
+     * Checks the additional native types and their physical-client counterpart land in separate indices.
+     *
+     * @throws IOException if fixtures or generated indices cannot be read
+     */
+    @Test
+    void compile_catalogGeneratorEffectAndParticle_writeSeparateIndices() throws IOException {
+        source("consumer.Catalog", unit("consumer:catalog", "consumer:tab",
+                "public class Catalog implements " + API + ".BlockCatalog {}"));
+        source("consumer.Generator", unit("consumer:generator", "",
+                "public class Generator implements " + API + ".ChunkGeneratorContent {}"));
+        source("consumer.Effect", unit("consumer:effect", "",
+                "public class Effect extends net.minecraft.world.effect.MobEffect {}"));
+        source("consumer.Spark", unit("consumer:spark", "",
+                "public class Spark extends net.minecraft.core.particles.ParticleType {}"));
+        source("consumer.SparkProvider", unit("consumer:spark", "",
+                "public class SparkProvider extends " + API + ".client.SpriteParticleProvider {"
+                        + " public SparkProvider(net.minecraft.client.particle.SpriteSet sprites) {} }"));
+        assertTrue(compile(), messages());
+        assertEquals("consumer.Catalog\nconsumer.Effect\nconsumer.Generator\nconsumer.Spark\n", Files.readString(index()));
+        assertEquals("consumer.SparkProvider\n", Files.readString(clientIndex()));
+    }
+
+    /**
+     * A native recipe id must map to one declaration.
+     *
+     * @throws IOException if fixture IO fails
+     */
+    @Test
+    void compile_duplicateRecipeContent_rejectsId() throws IOException {
+        source("consumer.First", unit("consumer:alloy", "",
+                "public class First implements dev.sixik.sdmal.api.recipes.minecraft.RecipeContent<String> {}"));
+        source("consumer.Second", unit("consumer:alloy", "",
+                "public class Second implements dev.sixik.sdmal.api.recipes.minecraft.RecipeContent<String> {}"));
+        assertFalse(compile());
+        assertTrue(messages().contains("Duplicate content registry id consumer:alloy"), messages());
+    }
+
+    /**
+     * A raw declaration omits its recipe type and fails annotation validation.
+     *
+     * @throws IOException if fixture IO fails
+     */
+    @Test
+    void compile_rawRecipeContent_rejectsDeclaration() throws IOException {
+        source("consumer.Alloy", unit("consumer:alloy", "",
+                "public class Alloy implements dev.sixik.sdmal.api.recipes.minecraft.RecipeContent {}"));
+        assertFalse(compile());
+        assertTrue(messages().contains("RecipeContent<ConcreteRecipe>"), messages());
+    }
+
+    /**
+     * A key mapping is visible only to the physical client and has a public no-argument constructor.
+     *
+     * @throws IOException if test fixtures or emitted indices cannot be read
+     */
+    @Test
+    void compile_keyMapping_indexesOnlyOnClient() throws IOException {
+        source("consumer.Toggle", unit("consumer:toggle", "",
+                "public class Toggle extends net.minecraft.client.KeyMapping { public Toggle() {} }"));
+        assertTrue(compile(), messages());
+        assertEquals("", Files.readString(index()));
+        assertEquals("consumer.Toggle\n", Files.readString(clientIndex()));
+    }
+
+    /**
+     * Rejects key mappings that the client cannot construct.
+     *
+     * @throws IOException if test fixtures cannot be written
+     */
+    @Test
+    void compile_keyMappingRequiringParameters_rejectsDeclaration() throws IOException {
+        source("consumer.Toggle", unit("consumer:toggle", "",
+                "public class Toggle extends net.minecraft.client.KeyMapping { public Toggle(int key) {} }"));
+        assertFalse(compile());
+        assertTrue(messages().contains("Unsupported public content constructor"), messages());
     }
 
     /**
@@ -132,6 +252,44 @@ class ContentProcessorTest {
         assertTrue(compile(), messages());
         assertEquals("consumer.Screen\n", Files.readString(clientIndex()));
         assertEquals("", Files.readString(index()));
+    }
+
+    /**
+     * Rejects a codec whose payload differs from the annotated constructor type.
+     *
+     * @throws IOException if fixture IO fails
+     */
+    @Test
+    void compile_openingCodecWithWrongPayload_rejectsMenu() throws IOException {
+        source("consumer.Menu", unit("consumer:menu", "", """
+                @dev.sixik.sdmal.api.content.annotations.MenuOpeningData(BlockPos.class)
+                public class Menu extends AbstractContainerMenu {
+                    public Menu(MenuType<?> t, int id, Inventory inv, BlockPos pos) { super(t,id); }
+                    public static net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, Integer>
+                            openingDataCodec() { return null; }
+                }
+                """));
+        assertFalse(compile());
+        assertTrue(messages().contains("openingDataCodec"), messages());
+    }
+
+    /**
+     * Registers a menu with a typed payload and constructor.
+     *
+     * @throws IOException if fixture IO fails
+     */
+    @Test
+    void compile_matchingOpeningCodec_indexesMenuOnBothSides() throws IOException {
+        source("consumer.Menu", unit("consumer:menu", "", """
+                @dev.sixik.sdmal.api.content.annotations.MenuOpeningData(BlockPos.class)
+                public class Menu extends AbstractContainerMenu {
+                    public Menu(MenuType<?> t, int id, Inventory inv, BlockPos pos) { super(t,id); }
+                    public static net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, BlockPos>
+                            openingDataCodec() { return null; }
+                }
+                """));
+        assertTrue(compile(), messages());
+        assertEquals("consumer.Menu\n", Files.readString(index()));
     }
 
     /**
@@ -241,29 +399,29 @@ class ContentProcessorTest {
                         "consumer:token",
                         "consumer:tab",
                         "public class Token extends Item { public Token(Item.Properties p) {"
-                            + " super(p); } }"));
+                                + " super(p); } }"));
         source(
                 "consumer.Machine",
                 unit(
                         "consumer:machine",
                         "",
                         "public class Machine extends Block { public"
-                            + " Machine(BlockBehaviour.Properties p) { super(p); } }"));
+                                + " Machine(BlockBehaviour.Properties p) { super(p); } }"));
         source(
                 "consumer.MachineEntity",
                 unit(
                         "consumer:machine",
                         "consumer:tab",
                         "public class MachineEntity extends BlockEntity { public"
-                            + " MachineEntity(BlockEntityType<?> t, BlockPos p, BlockState s) {"
-                            + " super(t,p,s); } }"));
+                                + " MachineEntity(BlockEntityType<?> t, BlockPos p, BlockState s) {"
+                                + " super(t,p,s); } }"));
         source(
                 "consumer.CustomItem",
                 unit(
                         "consumer:machine",
                         "consumer:tab",
                         "public class CustomItem extends BlockItem { public CustomItem(Block b,"
-                            + " Item.Properties p) { super(b,p); } }"));
+                                + " Item.Properties p) { super(b,p); } }"));
         source(
                 "consumer.Tab",
                 unit("consumer:tab", "", "public class Tab implements ContentTab {}"));
@@ -276,11 +434,11 @@ class ContentProcessorTest {
         assertTrue(compile(), messages());
         assertEquals(
                 "consumer.CustomItem\n"
-                    + "consumer.Machine\n"
-                    + "consumer.MachineEntity\n"
-                    + "consumer.Outer$Nested\n"
-                    + "consumer.Tab\n"
-                    + "consumer.Token\n",
+                        + "consumer.Machine\n"
+                        + "consumer.MachineEntity\n"
+                        + "consumer.Outer$Nested\n"
+                        + "consumer.Tab\n"
+                        + "consumer.Token\n",
                 Files.readString(index()));
         try (var paths = Files.walk(directory.resolve("classes"))) {
             assertTrue(paths.noneMatch(path -> path.toString().endsWith(".java")));
@@ -292,28 +450,28 @@ class ContentProcessorTest {
      * events.
      *
      * @param declaration annotated declaration
-     * @param expected diagnostic fragment
+     * @param expected    diagnostic fragment
      * @throws IOException if fixtures cannot be written
      */
     @ParameterizedTest
     @CsvSource(
             delimiter = '|',
             value = {
-                "public class Bad {}|must extend Item",
-                "public abstract class Bad extends Item { public Bad(Item.Properties p) { super(p);"
-                    + " } }|concrete class",
-                "class Bad extends Item { public Bad(Item.Properties p) { super(p); } }|must be"
-                    + " public",
-                "public class Bad<T> extends Item { public Bad(Item.Properties p) { super(p); }"
-                    + " }|parameters must be concrete",
-                "public class Bad extends Item { public Bad() { super(new Item.Properties()); }"
-                    + " }|Unsupported public content constructor",
-                "public class Bad extends Item { private Bad(Item.Properties p) { super(p); }"
-                    + " }|Unsupported public content constructor",
-                "public class Bad extends Block { public Bad() { super(new"
-                    + " BlockBehaviour.Properties()); } }|Unsupported public content constructor",
-                "public class Bad implements ContentTab { private Bad() {} }|Unsupported public"
-                    + " content constructor"
+                    "public class Bad {}|must extend Item",
+                    "public abstract class Bad extends Item { public Bad(Item.Properties p) { super(p);"
+                            + " } }|concrete class",
+                    "class Bad extends Item { public Bad(Item.Properties p) { super(p); } }|must be"
+                            + " public",
+                    "public class Bad<T> extends Item { public Bad(Item.Properties p) { super(p); }"
+                            + " }|parameters must be concrete",
+                    "public class Bad extends Item { public Bad() { super(new Item.Properties()); }"
+                            + " }|Unsupported public content constructor",
+                    "public class Bad extends Item { private Bad(Item.Properties p) { super(p); }"
+                            + " }|Unsupported public content constructor",
+                    "public class Bad extends Block { public Bad() { super(new"
+                            + " BlockBehaviour.Properties()); } }|Unsupported public content constructor",
+                    "public class Bad implements ContentTab { private Bad() {} }|Unsupported public"
+                            + " content constructor"
             })
     void compile_invalidDeclaration_rejectsWithDiagnostic(String declaration, String expected)
             throws IOException {
@@ -336,7 +494,7 @@ class ContentProcessorTest {
                         "consumer:entity",
                         "",
                         "public class Entity extends BlockEntity { public Entity(BlockPos p,"
-                            + " BlockState s) { super(null,p,s); } }"));
+                                + " BlockState s) { super(null,p,s); } }"));
         assertTrue(compile(), messages());
     }
 
@@ -353,14 +511,14 @@ class ContentProcessorTest {
                         "consumer:same",
                         "",
                         "public class One extends Item { public One(Item.Properties p) { super(p);"
-                            + " } }"));
+                                + " } }"));
         source(
                 "consumer.Two",
                 unit(
                         "consumer:same",
                         "",
                         "public class Two extends Item { public Two(Item.Properties p) { super(p);"
-                            + " } }"));
+                                + " } }"));
         assertFalse(compile());
         assertTrue(messages().contains("Duplicate content registry id"), messages());
     }
@@ -368,7 +526,7 @@ class ContentProcessorTest {
     /**
      * Both registry and creative references use validated identifiers.
      *
-     * @param id content id
+     * @param id  content id
      * @param tab tab id
      * @throws IOException if fixtures cannot be written
      */
@@ -383,7 +541,7 @@ class ContentProcessorTest {
                         id,
                         tab,
                         "public class One extends Item { public One(Item.Properties p) { super(p);"
-                            + " } }"));
+                                + " } }"));
         assertFalse(compile());
         assertTrue(messages().contains("lowercase namespaced"), messages());
     }
@@ -418,7 +576,7 @@ class ContentProcessorTest {
                         "consumer:one",
                         "",
                         "public class One extends Item { public One(Item.Properties p) { super(p);"
-                            + " } }"));
+                                + " } }"));
         assertTrue(compile(), messages());
         source("consumer.One", "package consumer; public class One {}");
         assertTrue(compile(), messages());
@@ -444,11 +602,10 @@ class ContentProcessorTest {
     }
 
     /**
-     * @param id content id
-     * @param tab target tab
+     * @param id          content id
+     * @param tab         target tab
      * @param declaration class declaration
-     * @return
-     *     complete fixture source
+     * @return complete fixture source
      */
     private String unit(String id, String tab, String declaration) {
         return imports() + "@RegisterContent(id=\"" + id + "\",tab=\"" + tab + "\") " + declaration;
@@ -476,10 +633,10 @@ class ContentProcessorTest {
     }
 
     /**
-     * @param name source binary name
+     * @param name    source binary name
      * @param content source text
      * @throws IOException if fixture
-     *     output fails
+     *                     output fails
      */
     private void source(String name, String content) throws IOException {
         Path file = directory.resolve("src/" + name.replace('.', '/') + ".java");
@@ -496,7 +653,7 @@ class ContentProcessorTest {
         diagnostics = new DiagnosticCollector<>();
         Files.createDirectories(directory.resolve("classes"));
         try (var manager = compiler.getStandardFileManager(diagnostics, null, null);
-                var files = Files.walk(directory.resolve("src"))) {
+             var files = Files.walk(directory.resolve("src"))) {
             var inputs =
                     manager.getJavaFileObjectsFromPaths(
                             files.filter(path -> path.toString().endsWith(".java"))

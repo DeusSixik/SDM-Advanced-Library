@@ -1,17 +1,16 @@
 package dev.sixik.sdmal.core.network;
 
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.BitSet;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
-
-import net.minecraft.network.FriendlyByteBuf;
 
 /**
  * Bounded native chunks with connection isolation, fixed deadlines and reserved-byte accounting.
@@ -22,10 +21,6 @@ final class NetworkFragmentation {
      */
     static final int MAGIC = 0x7A;
     /**
-     * Fragment wire version.
-     */
-    private static final int VERSION = 1;
-    /**
      * Two marker bytes, transfer id and three 32-bit metadata fields.
      */
     static final int HEADER = 22;
@@ -33,6 +28,10 @@ final class NetworkFragmentation {
      * Payload bytes per full chunk, fitting inside the native 30-KiB limit.
      */
     static final int CHUNK = NetworkRuntime.MAX_FRAME_BYTES - HEADER;
+    /**
+     * Fragment wire version.
+     */
+    private static final int VERSION = 1;
     /**
      * Process-unique transfer ids independent of request correlation ids.
      */

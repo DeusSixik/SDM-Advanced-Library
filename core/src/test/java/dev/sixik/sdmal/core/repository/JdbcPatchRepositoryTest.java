@@ -1,6 +1,8 @@
 package dev.sixik.sdmal.core.repository;
 
-import dev.sixik.sdmal.api.repository.*;
+import dev.sixik.sdmal.api.repository.Repositories;
+import dev.sixik.sdmal.api.repository.RepositoryException;
+import dev.sixik.sdmal.api.repository.RepositoryManager;
 import dev.sixik.sdmal.core.repository.sql.JdbcRepositoryManager;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.junit.jupiter.api.Test;
@@ -57,8 +59,8 @@ class JdbcPatchRepositoryTest extends PatchRepositoryContract {
                 }
                 assertEquals(unchanged, repository.find("one").orElseThrow().note());
                 try (Connection connection = DriverManager.getConnection(url);
-                        var query = connection.createStatement();
-                        var rows = query.executeQuery("SELECT COUNT(*) FROM sdmal_repository_fields")) {
+                     var query = connection.createStatement();
+                     var rows = query.executeQuery("SELECT COUNT(*) FROM sdmal_repository_fields")) {
                     assertTrue(rows.next());
                     assertEquals(5, rows.getInt(1));
                 }
@@ -117,7 +119,7 @@ class JdbcPatchRepositoryTest extends PatchRepositoryContract {
          */
         private Connection open() throws SQLException {
             Connection real = DriverManager.getConnection(url);
-            return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Connection.class},
+            return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Connection.class},
                     (proxy, method, arguments) -> {
                         try {
                             Object result = method.invoke(real, arguments);
@@ -133,12 +135,12 @@ class JdbcPatchRepositoryTest extends PatchRepositoryContract {
 
         /**
          * @param real real H2 prepared statement
-         * @param sql prepared SQL text
+         * @param sql  prepared SQL text
          * @return transparent tracing statement
          */
         private PreparedStatement trace(PreparedStatement real, String sql) {
             boolean mutating = sql.startsWith("INSERT") || sql.startsWith("UPDATE") || sql.startsWith("DELETE");
-            return (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {PreparedStatement.class},
+            return (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{PreparedStatement.class},
                     (proxy, method, arguments) -> {
                         if (mutating && method.getName().equals("setString")) {
                             writes.add((String) arguments[1]);

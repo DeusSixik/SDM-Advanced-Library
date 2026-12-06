@@ -2,13 +2,11 @@ package dev.sixik.sdmal.benchmark;
 
 import dev.sixik.sdmal.core.network.NetworkRuntime;
 import dev.sixik.sdmal.example.network.GeneratorStatusPacket;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-
 import org.mockito.Mockito;
 import org.openjdk.jmh.annotations.*;
 

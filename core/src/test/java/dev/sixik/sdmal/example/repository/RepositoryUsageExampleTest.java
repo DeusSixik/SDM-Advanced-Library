@@ -1,14 +1,15 @@
 package dev.sixik.sdmal.example.repository;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.repository.Repositories;
 import dev.sixik.sdmal.api.repository.RepositoryException;
 import dev.sixik.sdmal.example.repository.ShopRepositoryExample.ShopRecord;
-import java.nio.file.Path;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Exercises the same executable walkthrough that library users run, including persisted migration.
@@ -17,7 +18,8 @@ class RepositoryUsageExampleTest {
     /**
      * Isolated parent for all example data in this test.
      */
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     /**
      * The walkthrough leaves identical records readable after all original handles have closed.
@@ -30,12 +32,12 @@ class RepositoryUsageExampleTest {
         assertEquals(21, result.savedShop().order());
 
         try (var jsonManager = Repositories.json(result.directory().resolve("json"));
-                var nbtManager = Repositories.nbt(result.directory().resolve("nbt"));
-                var sqlManager = Repositories.h2("jdbc:h2:file:" + result.directory().resolve("sql/shops"));
-                var json = jsonManager.open("shops", ShopRepositoryExample.DEFINITION);
-                var nbt = nbtManager.open("shops", ShopRepositoryExample.DEFINITION);
-                var sql = sqlManager.open("shops", ShopRepositoryExample.DEFINITION);
-                var versioned = jsonManager.open("versioned_shops", VersionedShopCodec.DEFINITION)) {
+             var nbtManager = Repositories.nbt(result.directory().resolve("nbt"));
+             var sqlManager = Repositories.h2("jdbc:h2:file:" + result.directory().resolve("sql/shops"));
+             var json = jsonManager.open("shops", ShopRepositoryExample.DEFINITION);
+             var nbt = nbtManager.open("shops", ShopRepositoryExample.DEFINITION);
+             var sql = sqlManager.open("shops", ShopRepositoryExample.DEFINITION);
+             var versioned = jsonManager.open("versioned_shops", VersionedShopCodec.DEFINITION)) {
             assertEquals(result.savedShop(), json.find(result.savedShop().id()).orElseThrow());
             assertEquals(json.findAll(), nbt.findAll());
             assertEquals(json.findAll(), sql.findAll());
@@ -53,7 +55,7 @@ class RepositoryUsageExampleTest {
         assertNotEquals(first.directory(), second.directory());
         assertNotEquals(first.savedShop().id(), second.savedShop().id());
         try (var manager = Repositories.json(first.directory().resolve("json"));
-                var repository = manager.open("shops", ShopRepositoryExample.DEFINITION)) {
+             var repository = manager.open("shops", ShopRepositoryExample.DEFINITION)) {
             assertEquals(first.savedShop(), repository.find(first.savedShop().id()).orElseThrow());
             assertTrue(repository.find(second.savedShop().id()).isEmpty());
         }

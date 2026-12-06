@@ -5,7 +5,6 @@ import dev.sixik.sdmal.api.network.PacketContext;
 import dev.sixik.sdmal.api.network.Side;
 import dev.sixik.sdmal.api.network.annotations.NetworkPacket;
 import dev.sixik.sdmal.example.ecs.blockentity.GeneratorBlockEntity;
-
 import net.minecraft.core.BlockPos;
 
 /**
@@ -25,7 +24,7 @@ public record RequestGeneratorStatusPacket(BlockPos position) implements Packet 
         if (position == null) return;
         var player = context.sender();
         if (player.distanceToSqr(
-                        position.getX() + 0.5, position.getY() + 0.5, position.getZ() + 0.5)
+                position.getX() + 0.5, position.getY() + 0.5, position.getZ() + 0.5)
                 > 64.0) return;
         var level = context.level();
         if (!level.hasChunkAt(position)) return;

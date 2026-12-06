@@ -1,24 +1,14 @@
 package dev.sixik.sdmal.api.ecs;
 
-import dev.sixik.sdmal.core.utils.ObjectArrayView;
-
 import dev.sixik.sdmal.core.ecs.codecs.NbtAccess;
-
-import net.minecraft.nbt.ByteTag;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.LongTag;
-
+import dev.sixik.sdmal.core.utils.ObjectArrayView;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.util.Comparator;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import net.minecraft.nbt.*;
+
+import java.util.*;
 
 /**
  * Encodes immutable archive copies and stages objects before any lifecycle callbacks become
@@ -69,36 +59,6 @@ final class EcsObjectArchive {
      */
     static EcsObjectArchive empty() {
         return new EcsObjectArchive(new CompoundTag(), new Object2ObjectLinkedOpenHashMap<>(), it.unimi.dsi.fastutil.objects.ObjectSets.emptySet());
-    }
-
-    /**
-     * @return reserved UUIDs of unresolved objects; immutable
-     */
-    Set<UUID> unresolved() {
-        return unresolved;
-    }
-
-    /**
-     * Staged object plus scheduling data which must be installed after manager ownership.
-     *
-     * @param object   fully decoded object without attachment callbacks
-     * @param interval positive tick interval
-     * @param delay    positive remaining dispatch delay
-     * @param sleeping saved activity state
-     */
-    record Restored(EcsObject object, int interval, int delay, boolean sleeping) {
-    }
-
-    /**
-     * Complete decoded archive; no manager has been changed yet.
-     *
-     * @param tick     saved manager sequence
-     * @param objects  decoded objects in registration order
-     * @param archive  retained opaque/template metadata
-     * @param warnings diagnostics for objects retained without activation
-     */
-    record Decoded(
-            long tick, List<Restored> objects, EcsObjectArchive archive, List<String> warnings) {
     }
 
     /**
@@ -226,56 +186,6 @@ final class EcsObjectArchive {
     }
 
     /**
-     * Captures current durable objects and preserves opaque records and unknown extension fields.
-     *
-     * @param objects stable manager membership snapshot
-     * @param tick    current manager sequence
-     * @return independent format-one archive
-     * @throws EcsPersistenceException if a durable component cannot be reconstructed by its
-     *                                         registry type
-     */
-    CompoundTag encode(List<EcsObject> objects, long tick) {
-        CompoundTag root = template.copy();
-        root.putInt("format", FORMAT);
-        root.putLong("tick", tick);
-        Map<UUID, EcsObject> live = new Object2ObjectLinkedOpenHashMap<>();
-        for (EcsObject object : objects)
-            if (object.isPersistent() && !object.isDetached()) live.put(object.id(), object);
-        if (live.size() + unresolved.size() > MAX_OBJECTS)
-            throw new EcsPersistenceException("Too many ECS objects");
-        ListTag records = new ListTag();
-        for (var entry : originals.entrySet()) {
-            if (unresolved.contains(entry.getKey())) records.add(entry.getValue().copy());
-            else {
-                EcsObject object = live.remove(entry.getKey());
-                if (object != null) records.add(encodeObject(object, tick, entry.getValue()));
-            }
-        }
-        for (EcsObject object : live.values())
-            records.add(encodeObject(object, tick, new CompoundTag()));
-        root.put("objects", records);
-        return root;
-    }
-
-    /**
-     * Captures an externally persisted object regardless of its exclusion from the world archive.
-     *
-     * @param object live externally owned object
-     * @param tick   current manager sequence
-     * @return independent single-object archive preserving opaque extension fields
-     */
-    CompoundTag encodeHosted(EcsObject object, long tick) {
-        CompoundTag root = template.copy();
-        root.putInt("format", FORMAT);
-        root.putLong("tick", tick);
-        ListTag records = new ListTag();
-        records.add(
-                encodeObject(object, tick, originals.getOrDefault(object.id(), new CompoundTag())));
-        root.put("objects", records);
-        return root;
-    }
-
-    /**
      * Captures one object while retaining unrecognized component payload keys.
      *
      * @param object   durable live object
@@ -283,7 +193,7 @@ final class EcsObjectArchive {
      * @param original saved template or empty compound
      * @return independent object record
      * @throws EcsPersistenceException if a component is untyped or its type is not
-     *                                         registered
+     *                                 registered
      */
     private static CompoundTag encodeObject(EcsObject object, long tick, CompoundTag original) {
         CompoundTag record = original.copy();
@@ -393,5 +303,85 @@ final class EcsObjectArchive {
         if (number != 0 && number != 1)
             throw new EcsPersistenceException("Invalid boolean: " + key);
         return number == 1;
+    }
+
+    /**
+     * @return reserved UUIDs of unresolved objects; immutable
+     */
+    Set<UUID> unresolved() {
+        return unresolved;
+    }
+
+    /**
+     * Captures current durable objects and preserves opaque records and unknown extension fields.
+     *
+     * @param objects stable manager membership snapshot
+     * @param tick    current manager sequence
+     * @return independent format-one archive
+     * @throws EcsPersistenceException if a durable component cannot be reconstructed by its
+     *                                 registry type
+     */
+    CompoundTag encode(List<EcsObject> objects, long tick) {
+        CompoundTag root = template.copy();
+        root.putInt("format", FORMAT);
+        root.putLong("tick", tick);
+        Map<UUID, EcsObject> live = new Object2ObjectLinkedOpenHashMap<>();
+        for (EcsObject object : objects)
+            if (object.isPersistent() && !object.isDetached()) live.put(object.id(), object);
+        if (live.size() + unresolved.size() > MAX_OBJECTS)
+            throw new EcsPersistenceException("Too many ECS objects");
+        ListTag records = new ListTag();
+        for (var entry : originals.entrySet()) {
+            if (unresolved.contains(entry.getKey())) records.add(entry.getValue().copy());
+            else {
+                EcsObject object = live.remove(entry.getKey());
+                if (object != null) records.add(encodeObject(object, tick, entry.getValue()));
+            }
+        }
+        for (EcsObject object : live.values())
+            records.add(encodeObject(object, tick, new CompoundTag()));
+        root.put("objects", records);
+        return root;
+    }
+
+    /**
+     * Captures an externally persisted object regardless of its exclusion from the world archive.
+     *
+     * @param object live externally owned object
+     * @param tick   current manager sequence
+     * @return independent single-object archive preserving opaque extension fields
+     */
+    CompoundTag encodeHosted(EcsObject object, long tick) {
+        CompoundTag root = template.copy();
+        root.putInt("format", FORMAT);
+        root.putLong("tick", tick);
+        ListTag records = new ListTag();
+        records.add(
+                encodeObject(object, tick, originals.getOrDefault(object.id(), new CompoundTag())));
+        root.put("objects", records);
+        return root;
+    }
+
+    /**
+     * Staged object plus scheduling data which must be installed after manager ownership.
+     *
+     * @param object   fully decoded object without attachment callbacks
+     * @param interval positive tick interval
+     * @param delay    positive remaining dispatch delay
+     * @param sleeping saved activity state
+     */
+    record Restored(EcsObject object, int interval, int delay, boolean sleeping) {
+    }
+
+    /**
+     * Complete decoded archive; no manager has been changed yet.
+     *
+     * @param tick     saved manager sequence
+     * @param objects  decoded objects in registration order
+     * @param archive  retained opaque/template metadata
+     * @param warnings diagnostics for objects retained without activation
+     */
+    record Decoded(
+            long tick, List<Restored> objects, EcsObjectArchive archive, List<String> warnings) {
     }
 }

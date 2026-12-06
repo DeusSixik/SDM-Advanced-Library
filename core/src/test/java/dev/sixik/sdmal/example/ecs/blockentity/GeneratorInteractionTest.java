@@ -1,16 +1,8 @@
 package dev.sixik.sdmal.example.ecs.blockentity;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
 import com.google.gson.JsonParser;
 import dev.sixik.sdmal.api.ecs.ComponentRegistry;
 import dev.sixik.sdmal.api.ecs.minecraft.LevelEcsManagers;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -29,6 +21,15 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
 /**
  * Verifies server-authoritative click diagnostics through each version's real interaction overrides.
  */
@@ -45,24 +46,75 @@ class GeneratorInteractionTest {
     /**
      * Initializes actual Minecraft registries and ECS component services.
      */
-    @BeforeAll static void bootstrap() {
+    @BeforeAll
+    static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         ComponentRegistry.instance().registerServices();
     }
 
     /**
+     * Invokes the actual version-selected override without constructing a block in frozen registries.
+     *
+     * @param level    receiving world
+     * @param player   interacting player
+     * @param withItem whether to exercise the split item interaction API where available
+     * @return original held stack, allowing mutation checks
+     * @throws ReflectiveOperationException if Minecraft method signatures change
+     */
+    private static ItemStack click(Level level, Player player, boolean withItem) throws ReflectiveOperationException {
+        var block = mock(GeneratorBlock.class, CALLS_REAL_METHODS);
+        var stack = mock(ItemStack.class);
+        when(stack.getCount()).thenReturn(3);
+        var methods = Arrays.asList(EcsExampleBlock.class.getDeclaredMethods());
+        var method = methods.stream().filter(m -> m.getName().equals("use")).findFirst().orElse(null);
+        if (method != null) {
+            method.setAccessible(true);
+            method.invoke(block, Blocks.FURNACE.defaultBlockState(), level, POS, player,
+                    InteractionHand.MAIN_HAND, mock(BlockHitResult.class));
+            return stack;
+        }
+        String name = withItem ? "useItemOn" : "useWithoutItem";
+        method = methods.stream().filter(m -> m.getName().equals(name)).findFirst().orElseThrow();
+        method.setAccessible(true);
+        if (withItem) method.invoke(block, stack, Blocks.FURNACE.defaultBlockState(), level, POS,
+                player, InteractionHand.MAIN_HAND, mock(BlockHitResult.class));
+        else method.invoke(block, Blocks.FURNACE.defaultBlockState(), level, POS, player, mock(BlockHitResult.class));
+        return stack;
+    }
+
+    /**
+     * Creates a shell with a valid registered vanilla fixture type on every supported version.
+     *
+     * @return unbound shell
+     * @throws ReflectiveOperationException if the vanilla furnace registry holder changes
+     */
+    private static GeneratorBlockEntity shell() throws ReflectiveOperationException {
+        Class<?> holder;
+        try {
+            holder = Class.forName("net.minecraft.world.level.block.entity.BlockEntityTypes");
+        } catch (ClassNotFoundException legacy) {
+            holder = BlockEntityType.class;
+        }
+        var type = (BlockEntityType<?>) holder.getField("FURNACE").get(null);
+        return new GeneratorBlockEntity(type, POS, Blocks.FURNACE.defaultBlockState());
+    }
+
+    /**
      * Releases test world registrations.
      */
-    @AfterEach void cleanup() {
+    @AfterEach
+    void cleanup() {
         worlds.forEach(LevelEcsManagers::unregisterWorld);
     }
 
     /**
      * A right click displays committed server energy, capacity and the manager's current tick.
+     *
      * @throws ReflectiveOperationException if vanilla interaction signatures change
      */
-    @Test void rightClick_server_reportsCurrentEnergyAndTick() throws ReflectiveOperationException {
+    @Test
+    void rightClick_server_reportsCurrentEnergyAndTick() throws ReflectiveOperationException {
         var shell = shell();
         var level = world(false, shell);
         shell.setLevel(level);
@@ -73,15 +125,17 @@ class GeneratorInteractionTest {
         verify(player).sendSystemMessage(message.capture());
         var contents = assertInstanceOf(TranslatableContents.class, message.getValue().getContents());
         assertEquals("message.sdmal.ecs_generator.energy", contents.getKey());
-        assertArrayEquals(new Object[] {1, 1000, 1L}, contents.getArgs());
+        assertArrayEquals(new Object[]{1, 1000, 1L}, contents.getArgs());
         shell.setRemoved();
     }
 
     /**
      * Held items use the version's item interaction path and remain untouched by debugging.
+     *
      * @throws ReflectiveOperationException if vanilla interaction signatures change
      */
-    @Test void rightClick_withItem_reportsOnceWithoutConsumingItem() throws ReflectiveOperationException {
+    @Test
+    void rightClick_withItem_reportsOnceWithoutConsumingItem() throws ReflectiveOperationException {
         var shell = shell();
         var level = world(false, shell);
         shell.setLevel(level);
@@ -96,9 +150,11 @@ class GeneratorInteractionTest {
 
     /**
      * Client prediction never prints duplicate or delayed mirror energy.
+     *
      * @throws ReflectiveOperationException if vanilla interaction signatures change
      */
-    @Test void rightClick_client_doesNotSendOrReadBlockEntity() throws ReflectiveOperationException {
+    @Test
+    void rightClick_client_doesNotSendOrReadBlockEntity() throws ReflectiveOperationException {
         var level = world(true, null);
         var player = mock(Player.class);
         click(level, player, false);
@@ -109,7 +165,8 @@ class GeneratorInteractionTest {
     /**
      * An unresolved or not-yet-bound composition reports its inactive state without throwing.
      */
-    @Test void debug_unboundServerShell_reportsInactiveState() throws ReflectiveOperationException {
+    @Test
+    void debug_unboundServerShell_reportsInactiveState() throws ReflectiveOperationException {
         var shell = shell();
         var level = world(false, shell);
         shell.setLevel(level);
@@ -124,9 +181,11 @@ class GeneratorInteractionTest {
 
     /**
      * Both inventory model formats and both locales reference the registered example identifier.
+     *
      * @throws Exception if an example resource cannot be loaded
      */
-    @Test void resources_generator_hasBlockItemModelsAndLocalizedDiagnostics() throws Exception {
+    @Test
+    void resources_generator_hasBlockItemModelsAndLocalizedDiagnostics() throws Exception {
         for (String path : List.of("assets/sdmal/blockstates/ecs_generator.json",
                 "assets/sdmal/models/block/ecs_generator.json", "assets/sdmal/models/item/ecs_generator.json",
                 "assets/sdmal/items/ecs_generator.json", "data/sdmal/loot_tables/blocks/ecs_generator.json",
@@ -148,51 +207,10 @@ class GeneratorInteractionTest {
     }
 
     /**
-     * Invokes the actual version-selected override without constructing a block in frozen registries.
-     * @param level receiving world
-     * @param player interacting player
-     * @param withItem whether to exercise the split item interaction API where available
-     * @return original held stack, allowing mutation checks
-     * @throws ReflectiveOperationException if Minecraft method signatures change
-     */
-    private static ItemStack click(Level level, Player player, boolean withItem) throws ReflectiveOperationException {
-        var block = mock(GeneratorBlock.class, CALLS_REAL_METHODS);
-        var stack = mock(ItemStack.class);
-        when(stack.getCount()).thenReturn(3);
-        var methods = Arrays.asList(EcsExampleBlock.class.getDeclaredMethods());
-        var method = methods.stream().filter(m -> m.getName().equals("use")).findFirst().orElse(null);
-        if (method != null) {
-            method.setAccessible(true);
-            method.invoke(block, Blocks.FURNACE.defaultBlockState(), level, POS, player,
-                InteractionHand.MAIN_HAND, mock(BlockHitResult.class));
-            return stack;
-        }
-        String name = withItem ? "useItemOn" : "useWithoutItem";
-        method = methods.stream().filter(m -> m.getName().equals(name)).findFirst().orElseThrow();
-        method.setAccessible(true);
-        if (withItem) method.invoke(block, stack, Blocks.FURNACE.defaultBlockState(), level, POS,
-            player, InteractionHand.MAIN_HAND, mock(BlockHitResult.class));
-        else method.invoke(block, Blocks.FURNACE.defaultBlockState(), level, POS, player, mock(BlockHitResult.class));
-        return stack;
-    }
-
-    /**
-     * Creates a shell with a valid registered vanilla fixture type on every supported version.
-     * @return unbound shell
-     * @throws ReflectiveOperationException if the vanilla furnace registry holder changes
-     */
-    private static GeneratorBlockEntity shell() throws ReflectiveOperationException {
-        Class<?> holder;
-        try { holder = Class.forName("net.minecraft.world.level.block.entity.BlockEntityTypes"); }
-        catch (ClassNotFoundException legacy) { holder = BlockEntityType.class; }
-        var type = (BlockEntityType<?>) holder.getField("FURNACE").get(null);
-        return new GeneratorBlockEntity(type, POS, Blocks.FURNACE.defaultBlockState());
-    }
-
-    /**
      * Mocks the Level boundary while retaining real managers and component simulation.
+     *
      * @param client side flag
-     * @param shell installed generator, or null for client interaction-only checks
+     * @param shell  installed generator, or null for client interaction-only checks
      * @return registered controlled world
      */
     private Level world(boolean client, GeneratorBlockEntity shell) {

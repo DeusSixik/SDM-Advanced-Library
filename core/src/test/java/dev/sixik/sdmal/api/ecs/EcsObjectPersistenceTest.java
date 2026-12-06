@@ -1,18 +1,14 @@
 package dev.sixik.sdmal.api.ecs;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.sync.FieldCodecs;
 import dev.sixik.sdmal.api.ecs.sync.NetworkComponent;
 import dev.sixik.sdmal.api.ecs.sync.TrackedField;
 import dev.sixik.sdmal.core.ecs.codecs.NbtAccess;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.server.Bootstrap;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -22,6 +18,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Verifies archive identity, scheduling, unknown-data preservation and staged lifecycle
@@ -43,6 +41,28 @@ class EcsObjectPersistenceTest {
     }
 
     /**
+     * Reads one fixture object compound.
+     *
+     * @param root  archive root
+     * @param index object ordinal
+     * @return mutable fixture record
+     */
+    private static CompoundTag object(CompoundTag root, int index) {
+        return (CompoundTag) ((ListTag) root.get("objects")).get(index);
+    }
+
+    /**
+     * Reads one fixture component compound.
+     *
+     * @param record object record
+     * @param index  component ordinal
+     * @return mutable fixture record
+     */
+    private static CompoundTag component(CompoundTag record, int index) {
+        return (CompoundTag) ((ListTag) record.get("components")).get(index);
+    }
+
+    /**
      * Removes fixture types so registry state cannot leak into other tests.
      */
     @AfterEach
@@ -57,7 +77,7 @@ class EcsObjectPersistenceTest {
     void archive_roundTrip_preservesIdentityStateAndSchedule() {
         var type = type(Counter.class, Counter::new);
         try (var source = new EcsObjectManager();
-                var restored = new EcsObjectManager()) {
+             var restored = new EcsObjectManager()) {
             EcsObject first = source.create();
             Counter counter = first.attach(new Counter(), type);
             counter.value.set(10);
@@ -98,7 +118,7 @@ class EcsObjectPersistenceTest {
                         Counter::new);
         ComponentRegistry.instance().register(type);
         try (var source = new EcsObjectManager();
-                var restored = new EcsObjectManager()) {
+             var restored = new EcsObjectManager()) {
             EcsObject object = source.create();
             object.attach(new Counter(), type).value.set(10);
             object.attach(new Counter(), type).value.set(20);
@@ -131,7 +151,7 @@ class EcsObjectPersistenceTest {
                 };
         var type = type(Probe.class, () -> new Probe(inspect));
         try (var source = new EcsObjectManager();
-                var restored = new EcsObjectManager()) {
+             var restored = new EcsObjectManager()) {
             source.create().attach(new Probe(inspect), type).value.set(7);
             source.create().attach(new Probe(inspect), type).value.set(8);
             CompoundTag saved = source.writeNbt();
@@ -166,8 +186,8 @@ class EcsObjectPersistenceTest {
     void archive_missingType_preservesWholeObjectAndReservesUuid() {
         var type = type(Counter.class, Counter::new);
         try (var source = new EcsObjectManager();
-                var restored = new EcsObjectManager();
-                var recovered = new EcsObjectManager()) {
+             var restored = new EcsObjectManager();
+             var recovered = new EcsObjectManager()) {
             UUID first = source.create().id();
             source.get(first).orElseThrow().attach(new Counter(), type).value.set(7);
             UUID second = source.create().id();
@@ -212,10 +232,10 @@ class EcsObjectPersistenceTest {
      */
     @Test
     void
-            archive_extensionsAndRemovedObject_preservesUnknownFieldsWithoutResurrectingDeletedMembers() {
+    archive_extensionsAndRemovedObject_preservesUnknownFieldsWithoutResurrectingDeletedMembers() {
         var type = type(Counter.class, Counter::new);
         try (var source = new EcsObjectManager();
-                var restored = new EcsObjectManager()) {
+             var restored = new EcsObjectManager()) {
             UUID first = source.create().id();
             source.get(first).orElseThrow().attach(new Counter(), type);
             UUID second = source.create().id();
@@ -247,7 +267,7 @@ class EcsObjectPersistenceTest {
     void archive_futureComponentVersion_preservesWithoutActivating() {
         var type = type(Counter.class, Counter::new);
         try (var source = new EcsObjectManager();
-                var restored = new EcsObjectManager()) {
+             var restored = new EcsObjectManager()) {
             source.create().attach(new Counter(), type);
             CompoundTag saved = source.writeNbt();
             component(object(saved, 0), 0).putInt("version", 2);
@@ -264,7 +284,7 @@ class EcsObjectPersistenceTest {
     void archive_oldComponentVersion_migratesBeforeAttach() {
         var firstType = type(Counter.class, Counter::new);
         try (var source = new EcsObjectManager();
-                var restored = new EcsObjectManager()) {
+             var restored = new EcsObjectManager()) {
             UUID id = source.create().id();
             source.get(id).orElseThrow().attach(new Counter(), firstType).value.set(7);
             CompoundTag saved = source.writeNbt();
@@ -311,7 +331,7 @@ class EcsObjectPersistenceTest {
                             return new Plain();
                         });
         try (var source = new EcsObjectManager();
-                var restored = new EcsObjectManager()) {
+             var restored = new EcsObjectManager()) {
             var rejected = source.create();
             rejected.attach(new Counter(), counter);
             rejected.attach(new Plain(), plain);
@@ -337,7 +357,7 @@ class EcsObjectPersistenceTest {
     void archive_plainTypedComponent_restoresUsingFactory() {
         var plain = type(Plain.class, Plain::new);
         try (var source = new EcsObjectManager();
-                var restored = new EcsObjectManager()) {
+             var restored = new EcsObjectManager()) {
             var object = source.create();
             object.attach(new Plain(), plain);
             assertTrue(restored.readNbt(source.writeNbt()).isEmpty());
@@ -362,7 +382,7 @@ class EcsObjectPersistenceTest {
                 };
         var type = type(Probe.class, () -> new Probe(inspect));
         try (var source = new EcsObjectManager();
-                var restored = new EcsObjectManager()) {
+             var restored = new EcsObjectManager()) {
             source.create().attach(new Probe(inspect), type);
             source.create().attach(new Probe(inspect), type);
             CompoundTag saved = source.writeNbt();
@@ -382,7 +402,7 @@ class EcsObjectPersistenceTest {
     @Test
     void archive_invalidRootAndUsedManager_rejectBeforeMutation() {
         try (var source = new EcsObjectManager();
-                var restored = new EcsObjectManager()) {
+             var restored = new EcsObjectManager()) {
             source.create();
             CompoundTag saved = source.writeNbt();
             ListTag objects = (ListTag) saved.get("objects");
@@ -418,8 +438,8 @@ class EcsObjectPersistenceTest {
      * Registers a unique fixture descriptor.
      *
      * @param component class used for typed lookup
-     * @param factory new detached instances
-     * @param <C> component type
+     * @param factory   new detached instances
+     * @param <C>       component type
      * @return registered descriptor
      */
     private <C extends Component> ComponentType<C> type(
@@ -440,28 +460,6 @@ class EcsObjectPersistenceTest {
         String value = "test:" + UUID.randomUUID();
         registrations.add(value);
         return value;
-    }
-
-    /**
-     * Reads one fixture object compound.
-     *
-     * @param root archive root
-     * @param index object ordinal
-     * @return mutable fixture record
-     */
-    private static CompoundTag object(CompoundTag root, int index) {
-        return (CompoundTag) ((ListTag) root.get("objects")).get(index);
-    }
-
-    /**
-     * Reads one fixture component compound.
-     *
-     * @param record object record
-     * @param index component ordinal
-     * @return mutable fixture record
-     */
-    private static CompoundTag component(CompoundTag record, int index) {
-        return (CompoundTag) ((ListTag) record.get("components")).get(index);
     }
 
     /**
@@ -487,7 +485,8 @@ class EcsObjectPersistenceTest {
     /**
      * Stateless fixture using only registered construction and the base ownership contract.
      */
-    private static final class Plain extends Component {}
+    private static final class Plain extends Component {
+    }
 
     /**
      * Observes staged attachment after a complete archive load.
@@ -532,7 +531,7 @@ class EcsObjectPersistenceTest {
          * Adds the version-two offset to the version-one counter.
          *
          * @param savedVersion previous schema version
-         * @param nbt owned payload copy
+         * @param nbt          owned payload copy
          * @return migrated payload
          */
         @Override

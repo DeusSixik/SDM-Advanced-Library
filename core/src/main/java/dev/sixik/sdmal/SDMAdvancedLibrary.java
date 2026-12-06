@@ -1,7 +1,19 @@
 package dev.sixik.sdmal;
 
 import dev.sixik.sdmal.api.ecs.ComponentRegistry;
+import dev.sixik.sdmal.api.event.EventBus;
 import dev.sixik.sdmal.example.item.ExampleItem;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import net.minecraft.resources.ResourceKey;
 
 //? if >=1.19.3 {
 
@@ -11,19 +23,8 @@ import net.minecraft.core.registries.Registries;
 /*import net.minecraft.core.Registry;
 import net.minecraft.world.level.material.Material;
 *///?}
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.food.FoodProperties;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockBehaviour;
 //? if >=1.19.3
 import net.minecraft.world.level.material.MapColor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Shared mod identity, content factories and initialization for every loader.
@@ -37,6 +38,11 @@ public final class SDMAdvancedLibrary {
      * Logger shared by the loader entry points.
      */
     public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
+
+    /**
+     * Event bus for server and client lifecycle notifications in this game process.
+     */
+    public static final EventBus BUS = new EventBus();
 
     /**
      * Prevents instantiation of the shared utility class.

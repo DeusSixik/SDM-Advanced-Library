@@ -1,10 +1,7 @@
 package dev.sixik.sdmal.api.ecs;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.annotations.EcsNoThreadSafe;
 import dev.sixik.sdmal.api.ecs.annotations.EcsNoTickSkip;
-
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -13,6 +10,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Exercises automatic component grouping, interval selection, disjoint worker chunks and
@@ -441,7 +440,7 @@ class SnapshotTickableComponentTest {
         }
 
         /**
-         * @param input copied value
+         * @param input   copied value
          * @param context deferred commands
          * @return next scalar value
          */
@@ -451,7 +450,7 @@ class SnapshotTickableComponentTest {
         }
 
         /**
-         * @param result computed value
+         * @param result  computed value
          * @param context owner-thread context
          */
         @Override
@@ -518,7 +517,7 @@ class SnapshotTickableComponentTest {
         }
 
         /**
-         * @param input copied state
+         * @param input   copied state
          * @param context restricted compute context
          * @return incremented state
          */
@@ -526,7 +525,8 @@ class SnapshotTickableComponentTest {
         public Integer compute(Integer input, EcsContext context) {
             assertSame(owner, Thread.currentThread());
             assertThrows(
-                    IllegalStateException.class, () -> context.enqueue(TickPhase.PRE, () -> {}));
+                    IllegalStateException.class, () -> context.enqueue(TickPhase.PRE, () -> {
+                    }));
             deadlineObserved = true;
             return super.compute(input, context);
         }
@@ -547,7 +547,7 @@ class SnapshotTickableComponentTest {
         private final List<String> trace;
 
         /**
-         * @param name instance label
+         * @param name  instance label
          * @param trace owner-thread event log
          */
         OrderedCounter(String name, List<String> trace) {
@@ -566,7 +566,7 @@ class SnapshotTickableComponentTest {
         }
 
         /**
-         * @param result completed scalar
+         * @param result  completed scalar
          * @param context owner context
          */
         @Override
@@ -593,7 +593,7 @@ class SnapshotTickableComponentTest {
         private final CountDownLatch entered;
 
         /**
-         * @param index batch position
+         * @param index   batch position
          * @param entered worker overlap barrier
          */
         OverlappingCounter(int index, CountDownLatch entered) {
@@ -602,7 +602,7 @@ class SnapshotTickableComponentTest {
         }
 
         /**
-         * @param input copied scalar
+         * @param input   copied scalar
          * @param context restricted context
          * @return incremented scalar
          */
@@ -628,17 +628,16 @@ class SnapshotTickableComponentTest {
      */
     private static final class ReattachedCounter extends Counter {
         /**
+         * Commands actually committed for this attachment.
+         */
+        final AtomicInteger commands = new AtomicInteger();
+        /**
          * Optional owner-thread sibling mutation.
          */
         Runnable onApply;
 
         /**
-         * Commands actually committed for this attachment.
-         */
-        final AtomicInteger commands = new AtomicInteger();
-
-        /**
-         * @param input copied scalar
+         * @param input   copied scalar
          * @param context restricted context
          * @return incremented scalar
          */
@@ -649,7 +648,7 @@ class SnapshotTickableComponentTest {
         }
 
         /**
-         * @param result computed scalar
+         * @param result  computed scalar
          * @param context owner context
          */
         @Override
@@ -664,14 +663,13 @@ class SnapshotTickableComponentTest {
      */
     private static final class FailingCounter extends Counter {
         /**
-         * Stage at which the fixture deliberately fails.
-         */
-        private final String stage;
-
-        /**
          * Commands committed successfully for this instance.
          */
         final AtomicInteger commands = new AtomicInteger();
+        /**
+         * Stage at which the fixture deliberately fails.
+         */
+        private final String stage;
 
         /**
          * @param stage capture, compute, apply or none
@@ -694,7 +692,7 @@ class SnapshotTickableComponentTest {
         }
 
         /**
-         * @param input copied scalar
+         * @param input   copied scalar
          * @param context restricted context
          * @return incremented scalar
          */
@@ -706,7 +704,7 @@ class SnapshotTickableComponentTest {
         }
 
         /**
-         * @param result computed scalar
+         * @param result  computed scalar
          * @param context owner context
          */
         @Override
@@ -724,7 +722,8 @@ class SnapshotTickableComponentTest {
          * @param tick unused tick sequence
          */
         @Override
-        public void onTick(long tick) {}
+        public void onTick(long tick) {
+        }
     }
 
     /**
@@ -732,17 +731,16 @@ class SnapshotTickableComponentTest {
      */
     private static final class CommandRemovingCounter extends Counter {
         /**
+         * Number of commands that actually executed for this instance.
+         */
+        final AtomicInteger commands = new AtomicInteger();
+        /**
          * Owner-thread target removed by a deferred world command, possibly null.
          */
         EcsObject target;
 
         /**
-         * Number of commands that actually executed for this instance.
-         */
-        final AtomicInteger commands = new AtomicInteger();
-
-        /**
-         * @param result calculated state
+         * @param result  calculated state
          * @param context owner-thread command buffer
          */
         @Override

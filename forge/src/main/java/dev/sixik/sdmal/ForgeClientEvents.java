@@ -3,6 +3,13 @@ package dev.sixik.sdmal;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import dev.sixik.sdmal.core.content.client.ClientContentRuntime;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
+//? if <=1.19.2 {
+/*import net.minecraft.client.particle.ParticleEngine;
+import net.minecraft.core.particles.SimpleParticleType;
+*///?}
 import net.minecraftforge.client.event.EntityRenderersEvent;
 //? if >=26.1 {
 /*import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
@@ -43,5 +50,27 @@ public final class ForgeClientEvents {
     @SubscribeEvent
     public static void onRenderers(EntityRenderersEvent.RegisterRenderers event) {
         dev.sixik.sdmal.content.FmlClientContent.renderers(event);
+    }
+
+    /**
+     * @param event client control setup event
+     */
+    @SubscribeEvent
+    public static void onKeyMappings(RegisterKeyMappingsEvent event) {
+        ClientContentRuntime.registration().enlistKeyMappings(event::register);
+    }
+
+    /**
+     * @param event client particle provider registration event
+     */
+    @SubscribeEvent
+    public static void onParticleProviders(RegisterParticleProvidersEvent event) {
+        //? if <=1.19.2 {
+        /*ClientContentRuntime.registration().enlistParticleProviders((type, factory) ->
+                event.register(type, (ParticleEngine.SpriteParticleRegistration<SimpleParticleType>) factory::apply));
+        *///?} else {
+        ClientContentRuntime.registration().enlistParticleProviders((type, factory) ->
+                event.registerSpriteSet(type, factory::apply));
+        //?}
     }
 }

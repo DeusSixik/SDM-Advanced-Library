@@ -2,29 +2,17 @@ package dev.sixik.sdmal.core.repository.file;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-
-import dev.sixik.sdmal.api.repository.NbtRepositoryCodec;
-import dev.sixik.sdmal.api.repository.Repository;
-import dev.sixik.sdmal.api.repository.RepositoryDefinition;
-import dev.sixik.sdmal.api.repository.RepositoryException;
-import dev.sixik.sdmal.api.repository.RepositoryManager;
+import dev.sixik.sdmal.api.repository.*;
 import dev.sixik.sdmal.core.ecs.codecs.NbtAccess;
 import dev.sixik.sdmal.core.repository.NbtDocuments;
-
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-
 import net.minecraft.nbt.CompoundTag;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.*;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -73,6 +61,31 @@ public final class FileRepositoryManager implements RepositoryManager {
     }
 
     /**
+     * @param name backend-safe collection name
+     * @throws IllegalArgumentException for a blank or unsafe identifier
+     */
+    private static void validateName(String name) {
+        Objects.requireNonNull(name, "name");
+        if (!name.matches("[A-Za-z0-9_.-]{1,128}") || name.equals(".") || name.equals(".."))
+            throw new IllegalArgumentException("Invalid repository name: " + name);
+    }
+
+    /**
+     * @param key encoded application key
+     * @return collision-resistant, filesystem-safe name without an extension
+     */
+    private static String fileName(String key) {
+        try {
+            byte[] digest =
+                    MessageDigest.getInstance("SHA-256")
+                            .digest(key.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
+    /**
      * Opens a named file repository.
      *
      * @param name       safe repository name
@@ -114,31 +127,6 @@ public final class FileRepositoryManager implements RepositoryManager {
         if (closed) throw new IllegalStateException("File repository manager is closed");
     }
 
-    /**
-     * @param name backend-safe collection name
-     * @throws IllegalArgumentException for a blank or unsafe identifier
-     */
-    private static void validateName(String name) {
-        Objects.requireNonNull(name, "name");
-        if (!name.matches("[A-Za-z0-9_.-]{1,128}") || name.equals(".") || name.equals(".."))
-            throw new IllegalArgumentException("Invalid repository name: " + name);
-    }
-
-    /**
-     * @param key encoded application key
-     * @return collision-resistant, filesystem-safe name without an extension
-     */
-    private static String fileName(String key) {
-        try {
-            byte[] digest =
-                    MessageDigest.getInstance("SHA-256")
-                            .digest(key.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new AssertionError(impossible);
-        }
-    }
-
     private static final class FileRepository<K, V> implements Repository<K, V> {
         /**
          * Owning backend session; handles cannot outlive it.
@@ -172,6 +160,23 @@ public final class FileRepositoryManager implements RepositoryManager {
             this.manager = manager;
             this.directory = directory;
             this.definition = definition;
+        }
+
+        /**
+         * @param source completed temporary file
+         * @param target published record path
+         * @throws IOException when replacement fails
+         */
+        private static void replace(Path source, Path target) throws IOException {
+            try {
+                Files.move(
+                        source,
+                        target,
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+            }
         }
 
         /**
@@ -370,23 +375,6 @@ public final class FileRepositoryManager implements RepositoryManager {
          */
         private Path entryPath(String key) {
             return directory.resolve(fileName(key) + (manager.nbt ? ".nbt" : ".json"));
-        }
-
-        /**
-         * @param source completed temporary file
-         * @param target published record path
-         * @throws IOException when replacement fails
-         */
-        private static void replace(Path source, Path target) throws IOException {
-            try {
-                Files.move(
-                        source,
-                        target,
-                        StandardCopyOption.REPLACE_EXISTING,
-                        StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException unsupported) {
-                Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
-            }
         }
     }
 }

@@ -1,7 +1,5 @@
 package dev.sixik.sdmal.api.ecs;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -11,6 +9,8 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongConsumer;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Exercises exclusive ownership, world-thread confinement and predictable bounded scheduling.
@@ -22,7 +22,7 @@ class EcsObjectSchedulingTest {
     @Test
     void add_sameObjectAcrossManagers_rejectsSecondOwner() {
         try (var first = new EcsObjectManager();
-                var second = new EcsObjectManager()) {
+             var second = new EcsObjectManager()) {
             EcsObject object = first.create();
             assertSame(first, object.manager().orElseThrow());
             assertThrows(IllegalStateException.class, () -> second.add(object));
@@ -172,12 +172,17 @@ class EcsObjectSchedulingTest {
         EcsObjectManager manager = new EcsObjectManager();
         EcsObject object = manager.create();
         for (int i = 0; i < 4096; i++) manager.execute(() -> fail("Closed work must not run"));
-        assertThrows(RejectedExecutionException.class, () -> manager.execute(() -> {}));
-        for (int i = 0; i < 1024; i++) object.defer(() -> {});
-        assertThrows(RejectedExecutionException.class, () -> object.defer(() -> {}));
+        assertThrows(RejectedExecutionException.class, () -> manager.execute(() -> {
+        }));
+        for (int i = 0; i < 1024; i++)
+            object.defer(() -> {
+            });
+        assertThrows(RejectedExecutionException.class, () -> object.defer(() -> {
+        }));
         manager.close();
         assertEquals(0, manager.pendingCommands());
-        assertThrows(RejectedExecutionException.class, () -> manager.execute(() -> {}));
+        assertThrows(RejectedExecutionException.class, () -> manager.execute(() -> {
+        }));
     }
 
     /**
@@ -296,20 +301,17 @@ class EcsObjectSchedulingTest {
     private static final class Counter extends Component
             implements TickableComponent {
         /**
+         * Captured manager sequences in observation order.
+         */
+        final List<Long> sequence = new ArrayList<>();
+        /**
          * Number of component dispatches.
          */
         int ticks;
-
         /**
          * Number of completed deferred actions.
          */
         int deferred;
-
-        /**
-         * Captured manager sequences in observation order.
-         */
-        final List<Long> sequence = new ArrayList<>();
-
         /**
          * Whether to emit a fatal linkage failure for policy tests.
          */
@@ -332,7 +334,8 @@ class EcsObjectSchedulingTest {
     /**
      * Marker component used by multi-component queries.
      */
-    private static final class Marker extends Component {}
+    private static final class Marker extends Component {
+    }
 
     /**
      * Performs a supplied owner-thread mutation during a component tick.

@@ -4,10 +4,9 @@ import dev.sixik.sdmal.core.repository.file.FileRepositoryManager;
 import dev.sixik.sdmal.core.repository.mongo.MongoRepositoryManager;
 import dev.sixik.sdmal.core.repository.sql.JdbcRepositoryManager;
 
+import javax.sql.DataSource;
 import java.nio.file.Path;
 import java.util.Objects;
-
-import javax.sql.DataSource;
 
 /**
  * Built-in repository backends; callers depend only on the repository API.

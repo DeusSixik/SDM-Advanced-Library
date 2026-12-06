@@ -1,14 +1,16 @@
 package dev.sixik.sdmal.example.repository;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.repository.Repositories;
 import dev.sixik.sdmal.internal.driver.mongodb.client.MongoClients;
-import java.nio.file.Path;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Runs the opt-in walkthrough against a real endpoint selected by the existing integration property.
@@ -17,7 +19,8 @@ class MongoRepositoryExampleTest {
     /**
      * Temporary root automatically cleaned by JUnit.
      */
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     /**
      * Rejects a missing capability without starting threads or requiring MongoDB.
@@ -25,9 +28,11 @@ class MongoRepositoryExampleTest {
     @Test
     void subscribe_fileBackend_reportsUnsupportedCapability() {
         try (var manager = Repositories.json(directory);
-                var repository = manager.open("shops", ShopRepositoryExample.DEFINITION)) {
+             var repository = manager.open("shops", ShopRepositoryExample.DEFINITION)) {
             assertThrows(IllegalArgumentException.class,
-                    () -> MongoRepositoryExample.subscribe(repository, change -> {}, failure -> {}));
+                    () -> MongoRepositoryExample.subscribe(repository, change -> {
+                    }, failure -> {
+                    }));
         }
     }
 
@@ -42,7 +47,7 @@ class MongoRepositoryExampleTest {
         try {
             String collection = MongoRepositoryExample.run(uri, database);
             try (var manager = Repositories.mongo(uri, database);
-                    var repository = manager.open(collection, ShopRepositoryExample.DEFINITION)) {
+                 var repository = manager.open(collection, ShopRepositoryExample.DEFINITION)) {
                 assertTrue(repository.findAll().isEmpty());
             }
         } finally {

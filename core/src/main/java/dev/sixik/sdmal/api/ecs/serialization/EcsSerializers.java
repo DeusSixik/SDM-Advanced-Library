@@ -2,7 +2,6 @@ package dev.sixik.sdmal.api.ecs.serialization;
 
 import dev.sixik.sdmal.api.ecs.sync.FieldCodec;
 import dev.sixik.sdmal.core.ecs.serialization.NbtSerialization;
-
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 

@@ -18,6 +18,9 @@ stonecutter.parameters {
             replace('FabricItemGroup', 'FabricCreativeModeTab')
             replace('ItemGroupEvents', 'CreativeModeTabEvents')
             replace('modifyEntriesEvent', 'modifyOutputEvent')
+            replace('net.fabricmc.fabric.api.screenhandler.v1', 'net.fabricmc.fabric.api.menu.v1')
+            replace('ExtendedScreenHandlerType', 'ExtendedMenuType')
+            replace('ExtendedScreenHandlerFactory', 'ExtendedMenuProvider')
             replace('playC2S', 'serverboundPlay')
             replace('playS2C', 'clientboundPlay')
         }

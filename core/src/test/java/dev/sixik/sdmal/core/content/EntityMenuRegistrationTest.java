@@ -7,7 +7,16 @@ import dev.sixik.sdmal.example.content.AnnotatedToken;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+//? if >=1.20.5 {
+/*import dev.sixik.sdmal.api.content.annotations.MenuOpeningData;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerPlayer;
+import org.mockito.ArgumentCaptor;
+*///?}
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -18,8 +27,6 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.MenuProvider;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -55,6 +62,26 @@ public class EntityMenuRegistrationTest {
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+    }
+
+    /**
+     * @param types common declaration fixtures
+     * @return fully validated common plan
+     */
+    static ContentRegistration registration(Class<?>... types) {
+        return new ContentRegistration(Arrays.asList(types));
+    }
+
+    /**
+     * @param registration validated plan
+     * @return captured and constructed world entity/menu backend
+     */
+    static Backend build(ContentRegistration registration) {
+        var backend = new Backend();
+        registration.enlist(backend);
+        backend.entities.values().forEach(Supplier::get);
+        backend.menus.values().forEach(Supplier::get);
+        return backend;
     }
 
     /**
@@ -94,6 +121,44 @@ public class EntityMenuRegistrationTest {
         assertEquals(1, backend.menus.size());
         assertTrue(registration.referencedTabs().isEmpty());
     }
+
+    /** Verifies the server opener and client factory receive the same opening payload. */
+    //? if >=1.20.5 {
+    /*@Test
+    void extendedMenu_passesOpeningPayloadToBothFactories() {
+        String id = "content_extended:data_menu";
+        var registration = registration(DataMenu.class);
+        var backend = mock(ContentRegistration.Backend.class);
+        var player = mock(ServerPlayer.class);
+        var inventory = mock(Inventory.class);
+        var pos = new BlockPos(5, 9, 13);
+        var nativeType = mock(MenuType.class);
+        doAnswer(call -> {
+            Supplier<MenuType<?>> factory = call.getArgument(1);
+            assertSame(nativeType, factory.get());
+            return null;
+        }).when(backend).menu(eq(id), any());
+        var clientFactory = ArgumentCaptor.forClass(ContentRegistration.DataMenuFactory.class);
+        doReturn(nativeType).when(backend).createDataMenuType(clientFactory.capture(), any());
+        registration.enlist(backend);
+
+        var title = net.minecraft.network.chat.Component.literal("Test menu");
+        var provider = ArgumentCaptor.forClass(MenuProvider.class);
+        registration.openMenu(player, id, title, pos);
+        verify(backend).openDataMenu(eq(player), provider.capture(), eq(pos), any());
+        assertSame(title, provider.getValue().getDisplayName());
+        var serverMenu = (DataMenu) provider.getValue().createMenu(11, inventory, player);
+        var clientMenu = (DataMenu) clientFactory.getValue().create(17, inventory, pos);
+        assertSame(nativeType, serverMenu.getType());
+        assertSame(nativeType, clientMenu.getType());
+        assertEquals(pos, serverMenu.pos);
+        assertEquals(pos, clientMenu.pos);
+        assertEquals(11, serverMenu.containerId);
+        assertEquals(17, clientMenu.containerId);
+        assertThrows(IllegalArgumentException.class, () -> registration.newMenu(id, 1, inventory));
+        assertThrows(IllegalArgumentException.class, () -> registration.openMenu(player, id, title, "wrong type"));
+    }
+    *///?}
 
     /**
      * Conventional public (int, Inventory) constructors remain supported.
@@ -152,7 +217,7 @@ public class EntityMenuRegistrationTest {
      */
     @Test
     void plan_invalidSettingsAndFactories_rejectsBeforeNativeWrites() {
-        for (Class<?> type : new Class<?>[] {BadDimensions.class, BadInterval.class, BadTracking.class,
+        for (Class<?> type : new Class<?>[]{BadDimensions.class, BadInterval.class, BadTracking.class,
                 BadMenu.class, EntityWithTab.class, MenuWithTab.class}) {
             assertThrows(IllegalArgumentException.class, () -> registration(type), type.getName());
         }
@@ -212,26 +277,6 @@ public class EntityMenuRegistrationTest {
     }
 
     /**
-     * @param types common declaration fixtures
-     * @return fully validated common plan
-     */
-    static ContentRegistration registration(Class<?>... types) {
-        return new ContentRegistration(Arrays.asList(types));
-    }
-
-    /**
-     * @param registration validated plan
-     * @return captured and constructed world entity/menu backend
-     */
-    static Backend build(ContentRegistration registration) {
-        var backend = new Backend();
-        registration.enlist(backend);
-        backend.entities.values().forEach(Supplier::get);
-        backend.menus.values().forEach(Supplier::get);
-        return backend;
-    }
-
-    /**
      * Minimal lifecycle test backend using actual vanilla MenuType via its private factory interface.
      * Production loaders use their public access-widened/extension APIs instead of reflection.
      */
@@ -249,42 +294,66 @@ public class EntityMenuRegistrationTest {
          * {@inheritDoc}
          */
         @Override
-        public void entity(String id, Supplier<EntityType<?>> factory) { entities.put(id, factory); }
+        public void entity(String id, Supplier<EntityType<?>> factory) {
+            entities.put(id, factory);
+        }
+
         /**
          * {@inheritDoc}
          */
         @Override
-        public void menu(String id, Supplier<MenuType<?>> factory) { menus.put(id, factory); }
+        public void menu(String id, Supplier<MenuType<?>> factory) {
+            menus.put(id, factory);
+        }
+
         /**
          * {@inheritDoc}
          */
         @Override
-        public void block(String id, Supplier<Block> factory) { fail("Unexpected block: " + id); }
+        public void block(String id, Supplier<Block> factory) {
+            fail("Unexpected block: " + id);
+        }
+
         /**
          * {@inheritDoc}
          */
         @Override
-        public void item(String id, Supplier<Item> factory) { fail("Unexpected item: " + id); }
+        public void item(String id, Supplier<Item> factory) {
+            fail("Unexpected item: " + id);
+        }
+
         /**
          * {@inheritDoc}
          */
         @Override
-        public void blockEntity(String id, Supplier<BlockEntityType<?>> factory) { fail("Unexpected BlockEntity: " + id); }
+        public void blockEntity(String id, Supplier<BlockEntityType<?>> factory) {
+            fail("Unexpected BlockEntity: " + id);
+        }
+
         /**
          * {@inheritDoc}
          */
         @Override
-        public void tab(String id, Supplier<CreativeModeTab> factory) { fail("Unexpected tab: " + id); }
+        public void tab(String id, Supplier<CreativeModeTab> factory) {
+            fail("Unexpected tab: " + id);
+        }
+
         /**
          * {@inheritDoc}
          */
         @Override
-        public CreativeModeTab existingTab(String id) { return null; }
+        public CreativeModeTab existingTab(String id) {
+            return null;
+        }
+
         /**
          * {@inheritDoc}
          */
         @Override
-        public CreativeModeTab createTab(ContentRegistration registration, String id) { throw new AssertionError(id); }
+        public CreativeModeTab createTab(ContentRegistration registration, String id) {
+            throw new AssertionError(id);
+        }
+
         /**
          * {@inheritDoc}
          */
@@ -292,6 +361,7 @@ public class EntityMenuRegistrationTest {
         public BlockEntityType<?> createBlockEntityType(BiFunction<BlockPos, BlockState, BlockEntity> factory, Block block) {
             throw new AssertionError("Unexpected BlockEntityType factory");
         }
+
         /**
          * {@inheritDoc}
          */
@@ -299,7 +369,7 @@ public class EntityMenuRegistrationTest {
         public MenuType<?> createMenuType(ContentRegistration.MenuFactory factory) {
             try {
                 Class<?> supplierType = Class.forName("net.minecraft.world.inventory.MenuType$MenuSupplier");
-                var supplier = Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {supplierType},
+                var supplier = Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{supplierType},
                         (proxy, method, arguments) -> factory.create((Integer) arguments[0], (Inventory) arguments[1]));
                 var constructor = MenuType.class.getDeclaredConstructors()[0];
                 constructor.setAccessible(true);
@@ -314,6 +384,27 @@ public class EntityMenuRegistrationTest {
         }
     }
 
+    /** Menu fixture with an opening position shared by both sides. */
+    //? if >=1.20.5 {
+    /*@RegisterContent(id = "content_extended:data_menu")
+    @MenuOpeningData(BlockPos.class)
+    public static class DataMenu extends TestMenu {
+        // Position received when the menu opens.
+        final BlockPos pos;
+
+        // Receives the registered type, native window id, player inventory, and shop position.
+        public DataMenu(MenuType<?> type, int id, Inventory inventory, BlockPos pos) {
+            super(type, id, inventory);
+            this.pos = pos;
+        }
+
+        // Encodes the position sent to the client.
+        public static StreamCodec<RegistryFriendlyByteBuf, BlockPos> openingDataCodec() {
+            return BlockPos.STREAM_CODEC.cast();
+        }
+    }
+    *///?}
+
     /**
      * Injected menu constructor fixture.
      */
@@ -323,23 +414,32 @@ public class EntityMenuRegistrationTest {
          * Player inventory supplied to the constructor.
          */
         final Inventory inventory;
+
         /**
-         * @param type registered menu type
-         * @param id window id
+         * @param type      registered menu type
+         * @param id        window id
          * @param inventory player inventory
          */
         public TestMenu(MenuType<?> type, int id, Inventory inventory) {
             super(type, id);
             this.inventory = inventory;
         }
+
         /**
          * {@inheritDoc}
          */
-        @Override public boolean stillValid(Player player) { return true; }
+        @Override
+        public boolean stillValid(Player player) {
+            return true;
+        }
+
         /**
          * {@inheritDoc}
          */
-        @Override public ItemStack quickMoveStack(Player player, int index) { return ItemStack.EMPTY; }
+        @Override
+        public ItemStack quickMoveStack(Player player, int index) {
+            return ItemStack.EMPTY;
+        }
     }
 
     /**
@@ -351,11 +451,14 @@ public class EntityMenuRegistrationTest {
          * Native type manually resolved by this alternative constructor.
          */
         static MenuType<?> type;
+
         /**
-         * @param id window id
+         * @param id        window id
          * @param inventory player inventory
          */
-        public ConventionalMenu(int id, Inventory inventory) { super(type, id, inventory); }
+        public ConventionalMenu(int id, Inventory inventory) {
+            super(type, id, inventory);
+        }
     }
 
     /**
@@ -364,11 +467,13 @@ public class EntityMenuRegistrationTest {
     @RegisterContent(id = "content_extended:entity")
     public static class EntityIdMenu extends TestMenu {
         /**
-         * @param type menu type
-         * @param id window id
+         * @param type      menu type
+         * @param id        window id
          * @param inventory player inventory
          */
-        public EntityIdMenu(MenuType<?> type, int id, Inventory inventory) { super(type, id, inventory); }
+        public EntityIdMenu(MenuType<?> type, int id, Inventory inventory) {
+            super(type, id, inventory);
+        }
     }
 
     /**
@@ -377,11 +482,13 @@ public class EntityMenuRegistrationTest {
     @RegisterContent(id = "content_extended:menu")
     public static class DuplicateMenu extends TestMenu {
         /**
-         * @param type menu type
-         * @param id window id
+         * @param type      menu type
+         * @param id        window id
          * @param inventory player inventory
          */
-        public DuplicateMenu(MenuType<?> type, int id, Inventory inventory) { super(type, id, inventory); }
+        public DuplicateMenu(MenuType<?> type, int id, Inventory inventory) {
+            super(type, id, inventory);
+        }
     }
 
     /**
@@ -392,7 +499,9 @@ public class EntityMenuRegistrationTest {
         /**
          * Unsupported noarg constructor.
          */
-        public BadMenu() { super(null, 0, null); }
+        public BadMenu() {
+            super(null, 0, null);
+        }
     }
 
     /**
@@ -402,14 +511,19 @@ public class EntityMenuRegistrationTest {
     @EntitySettings(width = 0.75f, height = 2.25f, trackingRange = 10, updateInterval = 7, fireImmune = true)
     public static class TestEntity extends ArmorStand {
         /**
-         * @param type native type
+         * @param type  native type
          * @param level world
          */
-        public TestEntity(EntityType<? extends ArmorStand> type, Level level) { super(type, level); }
+        public TestEntity(EntityType<? extends ArmorStand> type, Level level) {
+            super(type, level);
+        }
+
         /**
          * @return basic living attributes
          */
-        public static AttributeSupplier.Builder createAttributes() { return createLivingAttributes(); }
+        public static AttributeSupplier.Builder createAttributes() {
+            return createLivingAttributes();
+        }
     }
 
     /**
@@ -419,10 +533,12 @@ public class EntityMenuRegistrationTest {
     @EntitySettings(width = Float.NaN)
     public static class BadDimensions extends TestEntity {
         /**
-         * @param type native type
+         * @param type  native type
          * @param level world
          */
-        public BadDimensions(EntityType<? extends ArmorStand> type, Level level) { super(type, level); }
+        public BadDimensions(EntityType<? extends ArmorStand> type, Level level) {
+            super(type, level);
+        }
     }
 
     /**
@@ -432,10 +548,12 @@ public class EntityMenuRegistrationTest {
     @EntitySettings(updateInterval = 0)
     public static class BadInterval extends TestEntity {
         /**
-         * @param type native type
+         * @param type  native type
          * @param level world
          */
-        public BadInterval(EntityType<? extends ArmorStand> type, Level level) { super(type, level); }
+        public BadInterval(EntityType<? extends ArmorStand> type, Level level) {
+            super(type, level);
+        }
     }
 
     /**
@@ -445,10 +563,12 @@ public class EntityMenuRegistrationTest {
     @EntitySettings(trackingRange = -1)
     public static class BadTracking extends TestEntity {
         /**
-         * @param type native type
+         * @param type  native type
          * @param level world
          */
-        public BadTracking(EntityType<? extends ArmorStand> type, Level level) { super(type, level); }
+        public BadTracking(EntityType<? extends ArmorStand> type, Level level) {
+            super(type, level);
+        }
     }
 
     /**
@@ -457,10 +577,12 @@ public class EntityMenuRegistrationTest {
     @RegisterContent(id = "content_extended:tabbed_entity", tab = "content_extended:tab")
     public static class EntityWithTab extends TestEntity {
         /**
-         * @param type native type
+         * @param type  native type
          * @param level world
          */
-        public EntityWithTab(EntityType<? extends ArmorStand> type, Level level) { super(type, level); }
+        public EntityWithTab(EntityType<? extends ArmorStand> type, Level level) {
+            super(type, level);
+        }
     }
 
     /**
@@ -469,10 +591,12 @@ public class EntityMenuRegistrationTest {
     @RegisterContent(id = "content_extended:tabbed_menu", tab = "content_extended:tab")
     public static class MenuWithTab extends TestMenu {
         /**
-         * @param type native type
-         * @param id window id
+         * @param type      native type
+         * @param id        window id
          * @param inventory player inventory
          */
-        public MenuWithTab(MenuType<?> type, int id, Inventory inventory) { super(type, id, inventory); }
+        public MenuWithTab(MenuType<?> type, int id, Inventory inventory) {
+            super(type, id, inventory);
+        }
     }
 }

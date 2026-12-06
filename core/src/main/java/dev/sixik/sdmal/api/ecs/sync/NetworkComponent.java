@@ -1,15 +1,13 @@
 package dev.sixik.sdmal.api.ecs.sync;
 
-import dev.sixik.sdmal.core.utils.ObjectArrayView;
-
 import dev.sixik.sdmal.api.ecs.Component;
-
+import dev.sixik.sdmal.core.utils.ObjectArrayView;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Arrays;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -47,6 +45,99 @@ public abstract class NetworkComponent extends Component {
      * Published immutable schema; null until the first schema observation.
      */
     private volatile List<Field<?>> fieldSchema;
+    /**
+     * Immutable tracked-field schema, published after the first network operation.
+     */
+    private volatile List<TrackedField<?>> networkSchema;
+    /**
+     * Fingerprint computed before networkSchema is published.
+     */
+    private long fingerprint;
+
+    /**
+     * Encodes a declared field under its stable persistence name.
+     *
+     * @param nbt     source or destination NBT compound, non-null
+     * @param tracked declared field whose codec owns the value type
+     */
+    private static void writeNbtValue(CompoundTag nbt, Field<?> tracked) {
+        writeNbtValueCaptured(nbt, tracked);
+    }
+
+    /**
+     * Encodes a declared field under its stable persistence name.
+     *
+     * @param <Value> field or callback value type
+     * @param nbt     source or destination NBT compound, non-null
+     * @param tracked declared field whose codec owns the value type
+     */
+    private static <Value> void writeNbtValueCaptured(CompoundTag nbt, Field<Value> tracked) {
+        tracked.codec().toNbt(nbt, tracked.name(), tracked.get());
+    }
+
+    /**
+     * Decodes a declared field while preserving its current value for missing keys.
+     *
+     * @param nbt     source or destination NBT compound, non-null
+     * @param tracked declared field whose codec owns the value type
+     */
+    private static void readNbtValue(CompoundTag nbt, Field<?> tracked) {
+        readNbtValueCaptured(nbt, tracked);
+    }
+
+    /**
+     * Decodes a declared field while preserving its current value for missing keys.
+     *
+     * @param <Value> field or callback value type
+     * @param nbt     source or destination NBT compound, non-null
+     * @param tracked declared field whose codec owns the value type
+     */
+    private static <Value> void readNbtValueCaptured(CompoundTag nbt, Field<Value> tracked) {
+        tracked.set(tracked.codec().fromNbt(nbt, tracked.name(), tracked.get()));
+    }
+
+    /**
+     * Incorporates text and a 0xFF separator using XOR and multiplication modulo 2^64.
+     *
+     * @param hash running 64-bit schema hash with Java long overflow semantics
+     * @param text field name or codec schema text being incorporated in the hash
+     * @return updated signed 64-bit hash with overflow modulo 2^64
+     */
+    private static long mix(long hash, String text) {
+        for (int i = 0; i < text.length(); i++) {
+            hash ^= text.charAt(i);
+            hash *= 0x100000001B3L;
+        }
+        hash ^= 0xFF;
+        hash *= 0x100000001B3L;
+        return hash;
+    }
+
+    /**
+     * Encodes a defensively copied value captured from the supplied field.
+     *
+     * @param buf     destination buffer
+     * @param field   field defining the value codec
+     * @param value   independent staged value, possibly null
+     * @param <Value> codec value type
+     */
+    @SuppressWarnings("unchecked")
+    private static <Value> void writeValue(
+            FriendlyByteBuf buf, TrackedField<Value> field, Object value) {
+        field.codec().toNetwork(buf, (Value) value);
+    }
+
+    /**
+     * Applies a decoded value using the field's declared codec type.
+     *
+     * @param field   destination field, non-null
+     * @param value   value decoded by this field's codec, possibly null
+     * @param <Value> field value type
+     */
+    @SuppressWarnings("unchecked")
+    private static <Value> void applyValue(TrackedField<Value> field, Object value) {
+        field.set((Value) value);
+    }
 
     /**
      * Declares a plain field (no locking, no revision). For single-threaded components. Must be
@@ -183,59 +274,6 @@ public abstract class NetworkComponent extends Component {
     }
 
     /**
-     * Encodes a declared field under its stable persistence name.
-     *
-     * @param nbt     source or destination NBT compound, non-null
-     * @param tracked declared field whose codec owns the value type
-     */
-    private static void writeNbtValue(CompoundTag nbt, Field<?> tracked) {
-        writeNbtValueCaptured(nbt, tracked);
-    }
-
-    /**
-     * Encodes a declared field under its stable persistence name.
-     *
-     * @param <Value> field or callback value type
-     * @param nbt     source or destination NBT compound, non-null
-     * @param tracked declared field whose codec owns the value type
-     */
-    private static <Value> void writeNbtValueCaptured(CompoundTag nbt, Field<Value> tracked) {
-        tracked.codec().toNbt(nbt, tracked.name(), tracked.get());
-    }
-
-    /**
-     * Decodes a declared field while preserving its current value for missing keys.
-     *
-     * @param nbt     source or destination NBT compound, non-null
-     * @param tracked declared field whose codec owns the value type
-     */
-    private static void readNbtValue(CompoundTag nbt, Field<?> tracked) {
-        readNbtValueCaptured(nbt, tracked);
-    }
-
-    /**
-     * Decodes a declared field while preserving its current value for missing keys.
-     *
-     * @param <Value> field or callback value type
-     * @param nbt     source or destination NBT compound, non-null
-     * @param tracked declared field whose codec owns the value type
-     */
-    private static <Value> void readNbtValueCaptured(CompoundTag nbt, Field<Value> tracked) {
-        tracked.set(tracked.codec().fromNbt(nbt, tracked.name(), tracked.get()));
-    }
-
-
-    /**
-     * Immutable tracked-field schema, published after the first network operation.
-     */
-    private volatile List<TrackedField<?>> networkSchema;
-
-    /**
-     * Fingerprint computed before networkSchema is published.
-     */
-    private long fingerprint;
-
-    /**
      * Returns only tracked fields in declaration order; plain fields remain NBT-only.
      *
      * @return dense network field sequence, never null
@@ -299,6 +337,9 @@ public abstract class NetworkComponent extends Component {
     public final void readFull(FriendlyByteBuf buf) {
         readFullWithRevisions(buf);
     }
+
+    // NBT persistence is inherited from NetworkComponent (key-based,
+    // tolerant to missing keys). Network helpers below.
 
     /**
      * Reads a full state and returns the sender revisions per field index. Feed them into {@link
@@ -410,8 +451,55 @@ public abstract class NetworkComponent extends Component {
         }
     }
 
-    // NBT persistence is inherited from NetworkComponent (key-based,
-    // tolerant to missing keys). Network helpers below.
+    /**
+     * Validates the field count and reads non-negative sender revisions.
+     *
+     * @param buf network buffer; reader/writer indices advance on success
+     * @return validated non-negative revisions in network field order
+     */
+    private long[] readRevisions(FriendlyByteBuf buf) {
+        List<TrackedField<?>> fields = networkFields();
+        int size = buf.readVarInt();
+        if (size != fields.size()) {
+            throw new SyncException(
+                    "Full sync field count mismatch: got "
+                            + size
+                            + ", expected "
+                            + fields.size()
+                            + " in "
+                            + getClass().getName());
+        }
+        long[] revisions = new long[size];
+        for (int i = 0; i < size; i++) {
+            revisions[i] = buf.readVarLong();
+            if (revisions[i] < 0) throw new SyncException("Negative full-sync revision");
+        }
+        return revisions;
+    }
+
+    /**
+     * @param buffer destination for the complete tracked-field snapshot
+     */
+    @Override
+    public final void writeNetwork(FriendlyByteBuf buffer) {
+        writeFull(buffer);
+    }
+
+    /**
+     * @param buffer source complete tracked-field snapshot; use readFull when retaining revisions
+     */
+    @Override
+    public final void readNetwork(FriendlyByteBuf buffer) {
+        readFull(buffer);
+    }
+
+    /**
+     * @return tracked-field schema fingerprint; compare before applying positional snapshots
+     */
+    @Override
+    public final long networkSchemaFingerprint() {
+        return schemaFingerprint();
+    }
 
     /**
      * Per-viewer revision bookkeeping for {@link #writeDelta}/{@link #readDelta}. Not thread-safe
@@ -429,6 +517,21 @@ public abstract class NetworkComponent extends Component {
          * Reusable staging buffer, leased exclusively during a packet operation; null while in use.
          */
         private DeltaBuffer available;
+
+        /**
+         * Creates a tracker pre-sized for {@code fieldCount} fields, all unknown ({@code -1}).
+         *
+         * @param fieldCount number of network fields, greater than or equal to zero
+         */
+        public DeltaTracker(int fieldCount) {
+            ensureCapacity(fieldCount);
+        }
+
+        /**
+         * Creates an empty tracker; grows on first use.
+         */
+        public DeltaTracker() {
+        }
 
         /**
          * Leases staging without sharing it with recursive codec calls using the same tracker.
@@ -455,21 +558,6 @@ public abstract class NetworkComponent extends Component {
             if (buffer.seenCount != 0) Arrays.fill(buffer.seen, false);
             buffer.used = buffer.seenCount = 0;
             if (available == null) available = buffer;
-        }
-
-        /**
-         * Creates a tracker pre-sized for {@code fieldCount} fields, all unknown ({@code -1}).
-         *
-         * @param fieldCount number of network fields, greater than or equal to zero
-         */
-        public DeltaTracker(int fieldCount) {
-            ensureCapacity(fieldCount);
-        }
-
-        /**
-         * Creates an empty tracker; grows on first use.
-         */
-        public DeltaTracker() {
         }
 
         /**
@@ -533,95 +621,33 @@ public abstract class NetworkComponent extends Component {
     }
 
     /**
-     * Validates the field count and reads non-negative sender revisions.
-     *
-     * @param buf network buffer; reader/writer indices advance on success
-     * @return validated non-negative revisions in network field order
-     */
-    private long[] readRevisions(FriendlyByteBuf buf) {
-        List<TrackedField<?>> fields = networkFields();
-        int size = buf.readVarInt();
-        if (size != fields.size()) {
-            throw new SyncException(
-                    "Full sync field count mismatch: got "
-                            + size
-                            + ", expected "
-                            + fields.size()
-                            + " in "
-                            + getClass().getName());
-        }
-        long[] revisions = new long[size];
-        for (int i = 0; i < size; i++) {
-            revisions[i] = buf.readVarLong();
-            if (revisions[i] < 0) throw new SyncException("Negative full-sync revision");
-        }
-        return revisions;
-    }
-
-    /**
-     * Incorporates text and a 0xFF separator using XOR and multiplication modulo 2^64.
-     *
-     * @param hash running 64-bit schema hash with Java long overflow semantics
-     * @param text field name or codec schema text being incorporated in the hash
-     * @return updated signed 64-bit hash with overflow modulo 2^64
-     */
-    private static long mix(long hash, String text) {
-        for (int i = 0; i < text.length(); i++) {
-            hash ^= text.charAt(i);
-            hash *= 0x100000001B3L;
-        }
-        hash ^= 0xFF;
-        hash *= 0x100000001B3L;
-        return hash;
-    }
-
-    /**
-     * Encodes a defensively copied value captured from the supplied field.
-     *
-     * @param buf     destination buffer
-     * @param field   field defining the value codec
-     * @param value   independent staged value, possibly null
-     * @param <Value> codec value type
-     */
-    @SuppressWarnings("unchecked")
-    private static <Value> void writeValue(
-            FriendlyByteBuf buf, TrackedField<Value> field, Object value) {
-        field.codec().toNetwork(buf, (Value) value);
-    }
-
-    /**
      * Primitive packet staging owned by a single active tracker operation.
      */
     private static final class DeltaBuffer {
         /**
-         * Number of populated value slots, including a slot whose decoder may have failed.
-         */
-        int used;
-
-        /**
-         * Number of field indexes marked in the duplicate guard during decoding; zero for writes.
-         */
-        int seenCount;
-
-        /**
          * Field indexes in packet order.
          */
         final int[] indexes;
-
         /**
          * Revisions paired with copied values.
          */
         final long[] revisions;
-
         /**
          * Defensive value copies; references are cleared on every release.
          */
         final Object[] values;
-
         /**
          * Duplicate-field guards, cleared on every release.
          */
         final boolean[] seen;
+        /**
+         * Number of populated value slots, including a slot whose decoder may have failed.
+         */
+        int used;
+        /**
+         * Number of field indexes marked in the duplicate guard during decoding; zero for writes.
+         */
+        int seenCount;
 
         /**
          * Allocates staging once for one schema size outside steady-state packet encoding.
@@ -634,41 +660,5 @@ public abstract class NetworkComponent extends Component {
             values = new Object[count];
             seen = new boolean[count];
         }
-    }
-
-    /**
-     * Applies a decoded value using the field's declared codec type.
-     *
-     * @param field   destination field, non-null
-     * @param value   value decoded by this field's codec, possibly null
-     * @param <Value> field value type
-     */
-    @SuppressWarnings("unchecked")
-    private static <Value> void applyValue(TrackedField<Value> field, Object value) {
-        field.set((Value) value);
-    }
-
-    /**
-     * @param buffer destination for the complete tracked-field snapshot
-     */
-    @Override
-    public final void writeNetwork(FriendlyByteBuf buffer) {
-        writeFull(buffer);
-    }
-
-    /**
-     * @param buffer source complete tracked-field snapshot; use readFull when retaining revisions
-     */
-    @Override
-    public final void readNetwork(FriendlyByteBuf buffer) {
-        readFull(buffer);
-    }
-
-    /**
-     * @return tracked-field schema fingerprint; compare before applying positional snapshots
-     */
-    @Override
-    public final long networkSchemaFingerprint() {
-        return schemaFingerprint();
     }
 }

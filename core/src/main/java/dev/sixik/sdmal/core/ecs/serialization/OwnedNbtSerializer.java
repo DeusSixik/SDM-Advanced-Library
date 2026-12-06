@@ -1,7 +1,6 @@
 package dev.sixik.sdmal.core.ecs.serialization;
 
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializer;
-
 import net.minecraft.nbt.Tag;
 
 import java.util.function.Function;

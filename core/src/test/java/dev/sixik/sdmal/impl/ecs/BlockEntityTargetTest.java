@@ -1,7 +1,5 @@
 package dev.sixik.sdmal.impl.ecs;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
@@ -14,10 +12,43 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 /**
  * Checks actual Minecraft lifecycle/network signatures on every supported game version.
  */
 class BlockEntityTargetTest {
+    /**
+     * Reads an explicitly declared annotation attribute.
+     *
+     * @param annotation parsed annotation
+     * @param name       attribute name
+     * @return attribute value
+     */
+    private static Object value(AnnotationNode annotation, String name) {
+        for (int i = 0; i < annotation.values.size(); i += 2) {
+            if (name.equals(annotation.values.get(i))) return annotation.values.get(i + 1);
+        }
+        return fail("Missing annotation attribute " + name);
+    }
+
+    /**
+     * Reads bytecode without initializing Minecraft classes.
+     *
+     * @param name JVM internal class name
+     * @return parsed class
+     * @throws IOException if class resources are unavailable
+     */
+    private static ClassNode read(String name) throws IOException {
+        try (var input =
+                     BlockEntityTargetTest.class.getClassLoader().getResourceAsStream(name + ".class")) {
+            assertNotNull(input, name);
+            var result = new ClassNode();
+            new ClassReader(input).accept(result, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            return result;
+        }
+    }
+
     /**
      * Common chunk teardown has one concrete target and a matching shadow accessor.
      *
@@ -92,9 +123,9 @@ class BlockEntityTargetTest {
                                             m.name.equals(method.name)
                                                     && m.desc.equals(method.desc)
                                                     && (m.access
-                                                                    & (Opcodes.ACC_FINAL
-                                                                            | Opcodes.ACC_STATIC))
-                                                            == 0),
+                                                    & (Opcodes.ACC_FINAL
+                                                    | Opcodes.ACC_STATIC))
+                                                    == 0),
                     method.name + method.desc);
         }
         assertEquals(7, overrides);
@@ -129,36 +160,5 @@ class BlockEntityTargetTest {
             }
         }
         assertEquals(1, creates);
-    }
-
-    /**
-     * Reads an explicitly declared annotation attribute.
-     *
-     * @param annotation parsed annotation
-     * @param name attribute name
-     * @return attribute value
-     */
-    private static Object value(AnnotationNode annotation, String name) {
-        for (int i = 0; i < annotation.values.size(); i += 2) {
-            if (name.equals(annotation.values.get(i))) return annotation.values.get(i + 1);
-        }
-        return fail("Missing annotation attribute " + name);
-    }
-
-    /**
-     * Reads bytecode without initializing Minecraft classes.
-     *
-     * @param name JVM internal class name
-     * @return parsed class
-     * @throws IOException if class resources are unavailable
-     */
-    private static ClassNode read(String name) throws IOException {
-        try (var input =
-                BlockEntityTargetTest.class.getClassLoader().getResourceAsStream(name + ".class")) {
-            assertNotNull(input, name);
-            var result = new ClassNode();
-            new ClassReader(input).accept(result, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-            return result;
-        }
     }
 }

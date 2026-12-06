@@ -1,10 +1,9 @@
 package dev.sixik.sdmal.api.ecs;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.annotations.EcsNoThreadSafe;
-
 import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Verifies chunk-like activation gates across legacy and automatic snapshot dispatch.
@@ -134,14 +133,13 @@ class EcsObjectActivationTest {
     private static class Counter extends Component
             implements SnapshotTickableComponent<int[], int[]> {
         /**
-         * Current committed count.
-         */
-        int value;
-
-        /**
          * One exclusive input/result slot reused after each barrier.
          */
         final int[] data = new int[1];
+        /**
+         * Current committed count.
+         */
+        int value;
 
         /**
          * @param context owner context @return copied input
@@ -154,7 +152,7 @@ class EcsObjectActivationTest {
 
         /**
          * @param data independent input @param context restricted compute context @return computed
-         *     input buffer
+         *             input buffer
          */
         @Override
         public int[] compute(int[] data, EcsContext context) {
@@ -174,7 +172,8 @@ class EcsObjectActivationTest {
     /**
      * Distinct type creates an independent automatic component group.
      */
-    private static final class OtherCounter extends Counter {}
+    private static final class OtherCounter extends Counter {
+    }
 
     /**
      * Allows the scheduler to retain an unstarted dispatch for a later tick.

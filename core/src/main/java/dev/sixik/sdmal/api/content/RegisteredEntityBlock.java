@@ -1,7 +1,6 @@
 package dev.sixik.sdmal.api.content;
 
 import dev.sixik.sdmal.core.content.ContentRuntime;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;

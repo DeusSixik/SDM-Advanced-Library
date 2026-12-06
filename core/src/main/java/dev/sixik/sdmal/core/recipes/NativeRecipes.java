@@ -15,6 +15,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import org.jetbrains.annotations.ApiStatus;
+
 //? if >=1.19.3 {
 import net.minecraft.core.registries.BuiltInRegistries;
 //?} else {

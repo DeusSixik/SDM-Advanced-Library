@@ -1,9 +1,9 @@
 package dev.sixik.sdmal.example.ecs;
 
 import dev.sixik.sdmal.api.ecs.EcsAccess;
-import dev.sixik.sdmal.api.ecs.EcsSystem;
 import dev.sixik.sdmal.api.ecs.EcsContext;
 import dev.sixik.sdmal.api.ecs.EcsObjectManager;
+import dev.sixik.sdmal.api.ecs.EcsSystem;
 
 /**
  * Copyable snapshot-system example: totals generator charge on workers without reading live

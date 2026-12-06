@@ -2,9 +2,7 @@ package dev.sixik.sdmal.api.repository;
 
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
-
 import dev.sixik.sdmal.core.repository.NbtDocuments;
-
 import net.minecraft.nbt.CompoundTag;
 
 import java.util.Base64;

@@ -1,7 +1,6 @@
 package dev.sixik.sdmal.example.ecs.multiblock;
 
 import dev.sixik.sdmal.example.ecs.blockentity.EcsExampleBlock;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -25,7 +24,7 @@ public final class MultiblockControllerBlock extends EcsExampleBlock {
      * Creates the controller block.
      *
      * @param properties version-appropriate block properties
-     * @param type supplier of its registered block entity type
+     * @param type       supplier of its registered block entity type
      */
     public MultiblockControllerBlock(
             Properties properties, Supplier<? extends BlockEntityType<?>> type) {
@@ -37,7 +36,7 @@ public final class MultiblockControllerBlock extends EcsExampleBlock {
      * Creates only the Minecraft shell; the world's ECS owns component dispatch.
      *
      * @param position controller coordinate
-     * @param state controller state
+     * @param state    controller state
      * @return new unbound shell
      */
     @Override
@@ -48,9 +47,9 @@ public final class MultiblockControllerBlock extends EcsExampleBlock {
     /**
      * Reports formation and production after the shared interaction handler checks the server side.
      *
-     * @param level server world
+     * @param level    server world
      * @param position clicked coordinate
-     * @param player receiving player
+     * @param player   receiving player
      */
     @Override
     protected void showDebugInfo(Level level, BlockPos position, Player player) {

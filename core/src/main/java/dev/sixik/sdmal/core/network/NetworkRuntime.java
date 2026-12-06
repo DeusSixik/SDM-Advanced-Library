@@ -4,12 +4,10 @@ import dev.sixik.sdmal.SDMAdvancedLibrary;
 import dev.sixik.sdmal.api.network.Packet;
 import dev.sixik.sdmal.api.network.PacketContext;
 import dev.sixik.sdmal.api.network.Side;
-
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Collection;
@@ -17,9 +15,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.RandomAccess;
 import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import java.util.function.BooleanSupplier;
 
 /**
  * Loader bridge; application code uses Packet and PacketContext.
@@ -48,45 +46,6 @@ public final class NetworkRuntime {
      * Prevents utility construction.
      */
     private NetworkRuntime() {
-    }
-
-    /**
-     * Native play-channel operations; implementations must reject missing connections.
-     */
-    public interface Transport {
-        /**
-         * @param frame owned snapshot of a SERVER packet
-         */
-        void toServer(byte[] frame);
-
-        /**
-         * @param player authenticated target player
-         * @param frame  shared read-only CLIENT snapshot; must not be modified by the transport
-         */
-        void toPlayer(ServerPlayer player, byte[] frame);
-
-        /**
-         * @return current local client's connection binding; unavailable on a dedicated server
-         */
-        default ClientConnection serverConnection() {
-            throw new IllegalStateException("No local client play connection");
-        }
-    }
-
-    /**
-     * Captured client connection identity and a liveness check that also rejects reconnection.
-     *
-     * @param identity  native Connection instance
-     * @param connected true only while this exact connection remains active
-     */
-    public record ClientConnection(Object identity, BooleanSupplier connected) {
-        /**
-         * @param identity native connection @param connected exact-connection liveness check
-         */
-        public ClientConnection {
-            Objects.requireNonNull(identity, "identity");
-            Objects.requireNonNull(connected, "connected");
-        }
     }
 
     /**
@@ -421,5 +380,44 @@ public final class NetworkRuntime {
                                 failure);
                     }
                 });
+    }
+
+    /**
+     * Native play-channel operations; implementations must reject missing connections.
+     */
+    public interface Transport {
+        /**
+         * @param frame owned snapshot of a SERVER packet
+         */
+        void toServer(byte[] frame);
+
+        /**
+         * @param player authenticated target player
+         * @param frame  shared read-only CLIENT snapshot; must not be modified by the transport
+         */
+        void toPlayer(ServerPlayer player, byte[] frame);
+
+        /**
+         * @return current local client's connection binding; unavailable on a dedicated server
+         */
+        default ClientConnection serverConnection() {
+            throw new IllegalStateException("No local client play connection");
+        }
+    }
+
+    /**
+     * Captured client connection identity and a liveness check that also rejects reconnection.
+     *
+     * @param identity  native Connection instance
+     * @param connected true only while this exact connection remains active
+     */
+    public record ClientConnection(Object identity, BooleanSupplier connected) {
+        /**
+         * @param identity native connection @param connected exact-connection liveness check
+         */
+        public ClientConnection {
+            Objects.requireNonNull(identity, "identity");
+            Objects.requireNonNull(connected, "connected");
+        }
     }
 }

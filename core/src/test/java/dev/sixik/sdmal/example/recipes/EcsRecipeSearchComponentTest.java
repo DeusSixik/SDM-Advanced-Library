@@ -3,11 +3,7 @@ package dev.sixik.sdmal.example.recipes;
 import dev.sixik.sdmal.api.ecs.EcsContext;
 import dev.sixik.sdmal.api.recipes.RecipeEntry;
 import dev.sixik.sdmal.api.recipes.RecipeManager;
-import dev.sixik.sdmal.api.recipes.minecraft.CookingRecipe;
-import dev.sixik.sdmal.api.recipes.minecraft.CookingRecipes;
-import dev.sixik.sdmal.api.recipes.minecraft.FrozenItemStack;
-import dev.sixik.sdmal.api.recipes.minecraft.ServerRecipes;
-import dev.sixik.sdmal.api.recipes.minecraft.SingleItemInput;
+import dev.sixik.sdmal.api.recipes.minecraft.*;
 import dev.sixik.sdmal.core.recipes.ServerRecipeAccess;
 import dev.sixik.sdmal.core.utils.ObjectArrayView;
 import net.minecraft.SharedConstants;
@@ -46,7 +42,7 @@ class EcsRecipeSearchComponentTest {
     void compute_worker_usesOnlyCapturedImmutableData() throws Exception {
         var manager = new RecipeManager();
         var recipe = new RecipeEntry<>("test:iron", CookingRecipes.SMELTING,
-                new CookingRecipe(new int[] {42}, mock(FrozenItemStack.class), 200, 0.7f));
+                new CookingRecipe(new int[]{42}, mock(FrozenItemStack.class), 200, 0.7f));
         var snapshot = manager.replaceAll(ObjectArrayView.of(recipe));
         var input = new EcsRecipeSearchComponent.Input(snapshot, new SingleItemInput(42, 3), 7);
         var component = new EcsRecipeSearchComponent();

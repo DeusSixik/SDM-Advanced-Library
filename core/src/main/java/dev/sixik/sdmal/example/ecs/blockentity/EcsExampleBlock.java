@@ -4,12 +4,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.item.ItemStack;
+
 //? if >=1.21 && <1.21.2
 //import net.minecraft.world.ItemInteractionResult;
 
@@ -20,6 +21,7 @@ import net.minecraft.world.phys.BlockHitResult;
 public abstract class EcsExampleBlock extends Block implements EntityBlock {
     /**
      * Creates an example block with ordinary Minecraft block properties.
+     *
      * @param properties version-appropriate registry and physical properties
      */
     protected EcsExampleBlock(Properties properties) {
@@ -28,9 +30,10 @@ public abstract class EcsExampleBlock extends Block implements EntityBlock {
 
     /**
      * Sends authoritative ECS energy to the clicking player once, from the server world.
-     * @param level world receiving the interaction
+     *
+     * @param level    world receiving the interaction
      * @param position clicked block coordinate
-     * @param player interacting player
+     * @param player   interacting player
      */
     private void inspect(Level level, BlockPos position, Player player) {
         if (level.isClientSide()) return;
@@ -39,19 +42,21 @@ public abstract class EcsExampleBlock extends Block implements EntityBlock {
 
     /**
      * Reports example-specific state after the shared handler has checked the server side.
-     * @param level server world
+     *
+     * @param level    server world
      * @param position clicked coordinate
-     * @param player receiving player
+     * @param player   receiving player
      */
     protected abstract void showDebugInfo(Level level, BlockPos position, Player player);
 
     /**
      * Handles a right click and prints the server's current energy.
-     * @param state clicked state
-     * @param level owning world
+     *
+     * @param state    clicked state
+     * @param level    owning world
      * @param position clicked coordinate
-     * @param player interacting player
-     * @param hit ray trace result
+     * @param player   interacting player
+     * @param hit      ray trace result
      * @return success to consume the interaction
      */
     //? if >=1.21 {
@@ -64,7 +69,7 @@ public abstract class EcsExampleBlock extends Block implements EntityBlock {
     *///?} else {
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos position,
-            Player player, InteractionHand hand, BlockHitResult hit) {
+                                 Player player, InteractionHand hand, BlockHitResult hit) {
         inspect(level, position, player);
         return InteractionResult.SUCCESS;
     }

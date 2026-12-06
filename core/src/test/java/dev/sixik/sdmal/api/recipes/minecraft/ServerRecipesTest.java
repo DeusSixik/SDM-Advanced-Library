@@ -17,6 +17,13 @@ import net.minecraft.world.item.crafting.SmeltingRecipe;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
 //? if >=1.19.3 {
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.crafting.CookingBookCategory;
@@ -25,12 +32,6 @@ import net.minecraft.world.item.crafting.CookingBookCategory;
 *///?}
 //? if >=1.20.2
 //import net.minecraft.world.item.crafting.RecipeHolder;
-
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
 /**
  * Exercises actual vanilla cooking serialization/matching plus independently controlled server reloads.
@@ -66,14 +67,61 @@ class ServerRecipesTest {
         Bootstrap.bootStrap();
         //? if >=26.3 {
         /*var lookup = net.minecraft.data.registries.VanillaRegistries.createWorldLookup();
-        *///?} else if >=1.21.2 {
+         *///?} else if >=1.21.2 {
         /*var lookup = net.minecraft.data.registries.VanillaRegistries.createLookup();
-        *///?}
+         *///?}
         //? if >=1.21.2 {
         /*for (var components : BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup)) {
             components.apply();
         }
         *///?}
+    }
+
+    /**
+     * Creates a real vanilla smelting recipe across constructor changes.
+     *
+     * @param id         native recipe id on older versions
+     * @param ingredient real native input
+     * @param output     real native output
+     * @return exact vanilla smelting implementation
+     */
+    static SmeltingRecipe smelting(String id, Ingredient ingredient, ItemStack output) {
+        //? if >=1.21.2 {
+        /*return new SmeltingRecipe(new Recipe.CommonInfo(true),
+                new net.minecraft.world.item.crafting.AbstractCookingRecipe.CookingBookInfo(CookingBookCategory.MISC, ""),
+                ingredient, net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(output), 0.7f, 200);
+        *///?} else if >=1.20.2 {
+        /*return new SmeltingRecipe("", CookingBookCategory.MISC, ingredient, output, 0.7f, 200);
+         *///?} else if >=1.19.3 {
+        return new SmeltingRecipe(java.util.Objects.requireNonNull(ResourceLocation.tryParse(id)), "",
+                CookingBookCategory.MISC, ingredient, output, 0.7f, 200);
+        //?} else {
+        /*return new SmeltingRecipe(java.util.Objects.requireNonNull(ResourceLocation.tryParse(id)), "",
+                ingredient, output, 0.7f, 200);
+        *///?}
+    }
+
+    /**
+     * Supplies one native recipe/holder to an independently controlled manager lifecycle.
+     *
+     * @param source native manager mock
+     * @param id     stable source recipe id
+     * @param recipe real or unsupported native recipe
+     */
+    private static void load(net.minecraft.world.item.crafting.RecipeManager source, String id, Recipe<?> recipe) {
+        //? if >=1.21.2 {
+        /*var entry = new RecipeHolder<>(net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.RECIPE,
+                java.util.Objects.requireNonNull(ResourceLocation.tryParse(id))), recipe);
+        *///?} else if >=1.20.2 {
+        /*var entry = new RecipeHolder<>(java.util.Objects.requireNonNull(ResourceLocation.tryParse(id)), recipe);
+         *///?} else {
+        var entry = recipe;
+        if (mockingDetails(recipe).isMock()) {
+            doReturn(java.util.Objects.requireNonNull(ResourceLocation.tryParse(id))).when(recipe).getId();
+        }
+        //?}
+        doReturn(ObjectArrayView.of(entry)).when(source).getRecipes();
     }
 
     /**
@@ -88,7 +136,7 @@ class ServerRecipesTest {
         registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         //?} else {
         /*registries = RegistryAccess.fromRegistryOfRegistries(Registry.REGISTRY);
-        *///?}
+         *///?}
         when(server.isSameThread()).thenAnswer(ignored -> Thread.currentThread() == owner);
         when(server.getRecipeManager()).thenReturn(source);
         when(server.registryAccess()).thenReturn(registries);
@@ -291,60 +339,13 @@ class ServerRecipesTest {
     @Test
     void cookingData_invalidMetadata_rejects() {
         var output = new FrozenItemStack(new ItemStack(Items.IRON_INGOT), registries);
-        assertThrows(IllegalArgumentException.class, () -> new CookingRecipe(new int[] {-1}, output, 20, 0));
-        assertThrows(IllegalArgumentException.class, () -> new CookingRecipe(new int[] {1}, output, 0, 0));
-        assertThrows(IllegalArgumentException.class, () -> new CookingRecipe(new int[] {1}, output, 20, Float.NaN));
-        assertThrows(IllegalArgumentException.class, () -> new CookingRecipe(new int[] {1}, output, 20, -1));
+        assertThrows(IllegalArgumentException.class, () -> new CookingRecipe(new int[]{-1}, output, 20, 0));
+        assertThrows(IllegalArgumentException.class, () -> new CookingRecipe(new int[]{1}, output, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> new CookingRecipe(new int[]{1}, output, 20, Float.NaN));
+        assertThrows(IllegalArgumentException.class, () -> new CookingRecipe(new int[]{1}, output, 20, -1));
         assertThrows(IllegalArgumentException.class, () -> new FrozenItemStack(ItemStack.EMPTY, registries));
         assertThrows(IllegalArgumentException.class, () -> new SingleItemInput(-2, 1));
         assertThrows(IllegalArgumentException.class, () -> new SingleItemInput(1, -1));
         assertEquals(NativeRecipes.itemId(Items.IRON_ORE), SingleItemInput.capture(new ItemStack(Items.IRON_ORE)).itemId());
-    }
-
-    /**
-     * Creates a real vanilla smelting recipe across constructor changes.
-     *
-     * @param id native recipe id on older versions
-     * @param ingredient real native input
-     * @param output real native output
-     * @return exact vanilla smelting implementation
-     */
-    static SmeltingRecipe smelting(String id, Ingredient ingredient, ItemStack output) {
-        //? if >=1.21.2 {
-        /*return new SmeltingRecipe(new Recipe.CommonInfo(true),
-                new net.minecraft.world.item.crafting.AbstractCookingRecipe.CookingBookInfo(CookingBookCategory.MISC, ""),
-                ingredient, net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(output), 0.7f, 200);
-        *///?} else if >=1.20.2 {
-        /*return new SmeltingRecipe("", CookingBookCategory.MISC, ingredient, output, 0.7f, 200);
-        *///?} else if >=1.19.3 {
-        return new SmeltingRecipe(java.util.Objects.requireNonNull(ResourceLocation.tryParse(id)), "",
-                CookingBookCategory.MISC, ingredient, output, 0.7f, 200);
-        //?} else {
-        /*return new SmeltingRecipe(java.util.Objects.requireNonNull(ResourceLocation.tryParse(id)), "",
-                ingredient, output, 0.7f, 200);
-        *///?}
-    }
-
-    /**
-     * Supplies one native recipe/holder to an independently controlled manager lifecycle.
-     *
-     * @param source native manager mock
-     * @param id stable source recipe id
-     * @param recipe real or unsupported native recipe
-     */
-    private static void load(net.minecraft.world.item.crafting.RecipeManager source, String id, Recipe<?> recipe) {
-        //? if >=1.21.2 {
-        /*var entry = new RecipeHolder<>(net.minecraft.resources.ResourceKey.create(
-                net.minecraft.core.registries.Registries.RECIPE,
-                java.util.Objects.requireNonNull(ResourceLocation.tryParse(id))), recipe);
-        *///?} else if >=1.20.2 {
-        /*var entry = new RecipeHolder<>(java.util.Objects.requireNonNull(ResourceLocation.tryParse(id)), recipe);
-        *///?} else {
-        var entry = recipe;
-        if (mockingDetails(recipe).isMock()) {
-            doReturn(java.util.Objects.requireNonNull(ResourceLocation.tryParse(id))).when(recipe).getId();
-        }
-        //?}
-        doReturn(ObjectArrayView.of(entry)).when(source).getRecipes();
     }
 }

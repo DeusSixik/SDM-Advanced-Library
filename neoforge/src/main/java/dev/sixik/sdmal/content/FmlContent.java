@@ -1,5 +1,6 @@
 package dev.sixik.sdmal.content;
 
+import dev.sixik.sdmal.api.content.CommandContent;
 import dev.sixik.sdmal.core.content.ContentRegistration;
 import dev.sixik.sdmal.core.content.ContentRuntime;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
@@ -17,6 +18,13 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.MenuType;
+//? if >=1.20.5 {
+/*import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.MenuProvider;
+*///?}
+import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.registries.DeferredRegister;
 //? if forge && >=26.1 {
@@ -59,12 +67,37 @@ public final class FmlContent implements ContentRegistration.Backend {
      * Deferred native menu type registries by namespace.
      */
     private final Map<String, DeferredRegister<MenuType<?>>> menus = new Object2ObjectOpenHashMap<>();
+    /** Deferred registries for the remaining kinds, grouped by native registry and mod namespace. */
+    private final Map<Registry<?>, Map<String, DeferredRegister<?>>> nativeEntries = new Object2ObjectOpenHashMap<>();
     //? if >=1.19.3 {
     /**
      * Deferred creative tab registries by namespace.
      */
     private final Map<String, DeferredRegister<CreativeModeTab>> tabs = new Object2ObjectOpenHashMap<>();
     //?}
+    /** {@inheritDoc} */
+    @Override
+    @SuppressWarnings("unchecked")
+    public <T> void nativeEntry(Registry<T> registry, String id, Supplier<T> factory) {
+        var key = key(id);
+        var namespaces = nativeEntries.computeIfAbsent(registry, ignored -> new Object2ObjectOpenHashMap<>());
+        var deferred = (DeferredRegister<T>) namespaces.computeIfAbsent(key.getNamespace(),
+                namespace -> DeferredRegister.create(registry.key(), namespace));
+        deferred.register(key.getPath(), factory);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void commands(CommandContent content) {
+        java.util.function.Consumer<RegisterCommandsEvent> register = event ->
+                content.register(event.getDispatcher(), event.getBuildContext(), event.getCommandSelection());
+        //? if modern_neo {
+        /*net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(register);
+        *///?} else {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(register);
+        //?}
+    }
+
     /**
      * Creates a loader-owned registry backend.
      */
@@ -85,6 +118,9 @@ public final class FmlContent implements ContentRegistration.Backend {
         for (var registry : backend.entities.values()) registry.register(bus);
         for (var registry : backend.worldEntities.values()) registry.register(bus);
         for (var registry : backend.menus.values()) registry.register(bus);
+        for (var namespaces : backend.nativeEntries.values()) {
+            for (var registry : namespaces.values()) registry.register(bus);
+        }
         //? if forge && >=26.1 {
         /*EntityAttributeCreationEvent.BUS.addListener(event -> registration.appendEntityAttributes(event::put));
         *///?} else {
@@ -207,6 +243,23 @@ public final class FmlContent implements ContentRegistration.Backend {
                 factory.create(windowId, inventory));
         //?}
     }
+    /** {@inheritDoc} */
+    //? if >=1.20.5 {
+    /*@Override
+    public MenuType<?> createDataMenuType(ContentRegistration.DataMenuFactory factory, StreamCodec<RegistryFriendlyByteBuf, Object> codec) {
+        return net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create((id, inventory, buffer) ->
+                factory.create(id, inventory, codec.decode(buffer)));
+    }
+    *///?}
+
+    /** {@inheritDoc} */
+    //? if >=1.20.5 {
+    /*@Override
+    public void openDataMenu(ServerPlayer player, MenuProvider provider, Object data, StreamCodec<RegistryFriendlyByteBuf, Object> codec) {
+        player.openMenu(provider, buffer -> codec.encode(buffer, data));
+    }
+    *///?}
+
     /**
      * @param id tab id
      * @param factory deferred tab constructor

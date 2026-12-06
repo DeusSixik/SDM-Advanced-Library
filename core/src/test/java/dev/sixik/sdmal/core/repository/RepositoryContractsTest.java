@@ -1,11 +1,7 @@
 package dev.sixik.sdmal.core.repository;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.repository.*;
-
 import net.minecraft.nbt.CompoundTag;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -15,17 +11,27 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-/** Backend-independent data, lifecycle, cache failure, and native NBT contracts. */
-class RepositoryContractsTest {
-    /** Temporary collection root, owned by this test. */
-    @TempDir Path directory;
+import static org.junit.jupiter.api.Assertions.*;
 
-    /** Definition used by cache failure fixtures and file repositories. */
+/**
+ * Backend-independent data, lifecycle, cache failure, and native NBT contracts.
+ */
+class RepositoryContractsTest {
+    /**
+     * Definition used by cache failure fixtures and file repositories.
+     */
     private static final RepositoryDefinition<String, Value> VALUES =
             new RepositoryDefinition<>(
                     s -> s, s -> s, Value::id, RepositoryCodec.gson(Value.class));
+    /**
+     * Temporary collection root, owned by this test.
+     */
+    @TempDir
+    Path directory;
 
-    /** Native ECS snapshots survive transfer between NBT files, JSON files, and SQL. */
+    /**
+     * Native ECS snapshots survive transfer between NBT files, JSON files, and SQL.
+     */
     @Test
     void nbtJsonSql_nativePayloads_preserveExactTypesAndArrayOwnership() {
         var definition =
@@ -34,12 +40,12 @@ class RepositoryContractsTest {
         CompoundTag tag = new CompoundTag();
         tag.putLong("large", Long.MAX_VALUE);
         tag.putByte("small", (byte) 5);
-        tag.putIntArray("array", new int[] {1, 2, 3});
+        tag.putIntArray("array", new int[]{1, 2, 3});
         try (var nbt = Repositories.nbt(directory.resolve("nbt"));
-                var json = Repositories.json(directory.resolve("json"));
-                var sql =
-                        Repositories.h2(
-                                "jdbc:h2:file:" + directory.resolve("sql").toAbsolutePath())) {
+             var json = Repositories.json(directory.resolve("json"));
+             var sql =
+                     Repositories.h2(
+                             "jdbc:h2:file:" + directory.resolve("sql").toAbsolutePath())) {
             var first = nbt.open("archives", definition);
             var second = json.open("archives", definition);
             var third = sql.open("archives", definition);
@@ -53,7 +59,9 @@ class RepositoryContractsTest {
         }
     }
 
-    /** Gson values work in compressed NBT files even without a custom native NBT codec. */
+    /**
+     * Gson values work in compressed NBT files even without a custom native NBT codec.
+     */
     @Test
     void nbtFiles_jsonCodec_roundTripsValues() {
         try (var manager = Repositories.nbt(directory)) {
@@ -63,7 +71,9 @@ class RepositoryContractsTest {
         }
     }
 
-    /** Failed reads and writes preserve the previous cache instead of pretending success. */
+    /**
+     * Failed reads and writes preserve the previous cache instead of pretending success.
+     */
     @Test
     void cache_backendFailure_preservesCommittedCache() {
         var backend = new FakeRepository();
@@ -122,7 +132,9 @@ class RepositoryContractsTest {
         }
     }
 
-    /** Custom factory lookup is strict; reversible key definitions reject ambiguous conversions. */
+    /**
+     * Custom factory lookup is strict; reversible key definitions reject ambiguous conversions.
+     */
     @Test
     void registry_duplicatesUnknownIdsAndBadKeys_areRejected() {
         var registry = new RepositoryManagerRegistry();
@@ -142,47 +154,68 @@ class RepositoryContractsTest {
     /**
      * @param id key @param amount example scalar
      */
-    private record Value(String id, int amount) {}
+    private record Value(String id, int amount) {
+    }
 
-    /** Controlled backend for cache ordering and stream lifecycle assertions. */
+    /**
+     * Controlled backend for cache ordering and stream lifecycle assertions.
+     */
     private static final class FakeRepository implements ChangeAwareRepository<String, Value> {
-        /** Stored single value, or null when deleted. */
+        /**
+         * Stored single value, or null when deleted.
+         */
         private Value value;
 
-        /** Injected backend failure switch. */
+        /**
+         * Injected backend failure switch.
+         */
         private boolean fail;
 
-        /** Whether close was called. */
+        /**
+         * Whether close was called.
+         */
         private boolean closed;
 
-        /** Registered cache callback, or null after subscription close. */
+        /**
+         * Registered cache callback, or null after subscription close.
+         */
         private Consumer<RepositoryChange<String>> listener;
 
-        /** Registered terminal error callback. */
+        /**
+         * Registered terminal error callback.
+         */
         private Consumer<Throwable> onFailure;
 
-        /** {@inheritDoc} */
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public Optional<Value> find(String key) {
             check();
             return Optional.ofNullable(value);
         }
 
-        /** {@inheritDoc} */
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public Map<String, Value> findAll() {
             check();
             return value == null ? Map.of() : Map.of(value.id(), value);
         }
 
-        /** {@inheritDoc} */
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public void upsert(String key, Value value) {
             check();
             this.value = value;
         }
 
-        /** {@inheritDoc} */
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public boolean delete(String key) {
             check();
@@ -190,13 +223,17 @@ class RepositoryContractsTest {
             return true;
         }
 
-        /** {@inheritDoc} */
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public void close() {
             closed = true;
         }
 
-        /** {@inheritDoc} */
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public RepositorySubscription subscribe(
                 Consumer<RepositoryChange<String>> listener, Consumer<Throwable> failure) {

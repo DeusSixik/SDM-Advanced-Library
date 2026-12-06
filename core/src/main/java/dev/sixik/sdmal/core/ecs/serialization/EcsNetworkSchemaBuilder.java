@@ -8,16 +8,16 @@ import dev.sixik.sdmal.api.ecs.annotations.EcsSync;
 import dev.sixik.sdmal.api.ecs.annotations.EcsUseNetworkAdapter;
 import dev.sixik.sdmal.api.ecs.serialization.EcsNetworkSerializer;
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializationException;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Comparator;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -71,6 +71,51 @@ final class EcsNetworkSchemaBuilder {
         this.registered = registered;
         this.resolved = resolved;
         this.overrides = overrides;
+    }
+
+    /**
+     * Looks up a component descriptor by its exact concrete class.
+     *
+     * @param raw concrete component class
+     * @return registered descriptor
+     */
+    @SuppressWarnings("unchecked")
+    private static ComponentType<?> registeredComponent(Class<?> raw) {
+        Class<? extends Component> componentClass = (Class<? extends Component>) raw;
+        return ComponentRegistry.instance().get(componentClass)
+                .orElseThrow(() -> new EcsSerializationException(
+                        "Packet component type is not registered: " + raw.getName()));
+    }
+
+    /**
+     * Freezes an adapter's stable wire name and validates all value boundaries.
+     *
+     * @param type    declared exact type
+     * @param adapter native format implementation
+     * @return immutable checked wrapper
+     */
+    @SuppressWarnings("unchecked")
+    static EcsNetworkSerializer<?> checked(Type type, EcsNetworkSerializer<?> adapter) {
+        String schema = adapter.schemaName();
+        if (schema == null || schema.isBlank())
+            throw new EcsSerializationException("Network adapter requires a stable schemaName");
+        Class<?> raw = EcsTypes.raw(EcsTypes.boxed(type));
+        var delegate = (EcsNetworkSerializer<Object>) adapter;
+        return EcsNetworkBuiltins.of(
+                schema,
+                (buffer, value) -> {
+                    if (!raw.isInstance(value))
+                        throw new EcsSerializationException(
+                                "Expected non-null " + type.getTypeName());
+                    delegate.write(buffer, value);
+                },
+                buffer -> {
+                    Object value = delegate.read(buffer);
+                    if (!raw.isInstance(value))
+                        throw new EcsSerializationException(
+                                "Network adapter returned incompatible " + type.getTypeName());
+                    return value;
+                });
     }
 
     /**
@@ -140,7 +185,7 @@ final class EcsNetworkSchemaBuilder {
                     if (value.getClass() != raw)
                         throw new EcsSerializationException(
                                 "Expected exact packet component type " + raw.getName());
-                    ((Component) value).writeNetwork(buffer);
+                    value.writeNetwork(buffer);
                 },
                 buffer -> {
                     ComponentType<?> current = ComponentRegistry.instance()
@@ -155,20 +200,6 @@ final class EcsNetworkSchemaBuilder {
                     component.readNetwork(buffer);
                     return component;
                 });
-    }
-
-    /**
-     * Looks up a component descriptor by its exact concrete class.
-     *
-     * @param raw concrete component class
-     * @return registered descriptor
-     */
-    @SuppressWarnings("unchecked")
-    private static ComponentType<?> registeredComponent(Class<?> raw) {
-        Class<? extends Component> componentClass = (Class<? extends Component>) raw;
-        return ComponentRegistry.instance().get(componentClass)
-                .orElseThrow(() -> new EcsSerializationException(
-                        "Packet component type is not registered: " + raw.getName()));
     }
 
     /**
@@ -299,36 +330,5 @@ final class EcsNetworkSchemaBuilder {
             pendingOverrides.put(adapterClass, adapter);
         }
         return checked(type, adapter);
-    }
-
-    /**
-     * Freezes an adapter's stable wire name and validates all value boundaries.
-     *
-     * @param type    declared exact type
-     * @param adapter native format implementation
-     * @return immutable checked wrapper
-     */
-    @SuppressWarnings("unchecked")
-    static EcsNetworkSerializer<?> checked(Type type, EcsNetworkSerializer<?> adapter) {
-        String schema = adapter.schemaName();
-        if (schema == null || schema.isBlank())
-            throw new EcsSerializationException("Network adapter requires a stable schemaName");
-        Class<?> raw = EcsTypes.raw(EcsTypes.boxed(type));
-        var delegate = (EcsNetworkSerializer<Object>) adapter;
-        return EcsNetworkBuiltins.of(
-                schema,
-                (buffer, value) -> {
-                    if (value == null || !raw.isInstance(value))
-                        throw new EcsSerializationException(
-                                "Expected non-null " + type.getTypeName());
-                    delegate.write(buffer, value);
-                },
-                buffer -> {
-                    Object value = delegate.read(buffer);
-                    if (value == null || !raw.isInstance(value))
-                        throw new EcsSerializationException(
-                                "Network adapter returned incompatible " + type.getTypeName());
-                    return value;
-                });
     }
 }

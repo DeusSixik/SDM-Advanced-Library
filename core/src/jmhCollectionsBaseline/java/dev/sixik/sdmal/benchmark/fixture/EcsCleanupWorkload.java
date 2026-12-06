@@ -1,14 +1,8 @@
 package dev.sixik.sdmal.benchmark.fixture;
 
 import dev.sixik.sdmal.api.ecs.sync.NetworkBehaviour;
-
-import dev.sixik.sdmal.api.ecs.*;
-import dev.sixik.sdmal.api.ecs.annotations.*;
-import dev.sixik.sdmal.api.ecs.sync.*;
 import dev.sixik.sdmal.benchmark.EcsCleanupBenchmark.Workload;
-
 import io.netty.buffer.Unpooled;
-
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 
@@ -92,10 +86,14 @@ public final class EcsCleanupWorkload implements Workload {
      */
     private NetworkBehaviour.DeltaTracker tracker;
 
-    /** Independent receiver for repeated full changed-field decode measurements. */
+    /**
+     * Independent receiver for repeated full changed-field decode measurements.
+     */
     private Delta receiving;
 
-    /** Receiver revisions reset to the previous frame without allocating a new tracker. */
+    /**
+     * Receiver revisions reset to the previous frame without allocating a new tracker.
+     */
     private NetworkBehaviour.DeltaTracker received;
 
     /**
@@ -108,7 +106,9 @@ public final class EcsCleanupWorkload implements Workload {
      */
     private CompoundTag saved;
 
-    /** Last encoded NBT graph, retained so the encoder's field writes remain observable. */
+    /**
+     * Last encoded NBT graph, retained so the encoder's field writes remain observable.
+     */
     private CompoundTag lastOutput;
 
     /**
@@ -137,7 +137,8 @@ public final class EcsCleanupWorkload implements Workload {
                     for (int j = 0; j < 8; j++) object.attach(new Legacy());
                 }
             }
-            case "commands" -> {}
+            case "commands" -> {
+            }
             case "delta", "deltaEmpty", "deltaSparse", "deltaRead" -> {
                 delta = new Delta(count);
                 tracker = new NetworkBehaviour.DeltaTracker();
@@ -254,6 +255,7 @@ public final class EcsCleanupWorkload implements Workload {
 
     /**
      * Hashes every committed component and the full serialized content outside measured operations.
+     *
      * @return deterministic content hash independent of world/object identities
      */
     @Override
@@ -310,19 +312,17 @@ public final class EcsCleanupWorkload implements Workload {
     private static class Counter extends Component
             implements SnapshotTickableComponent<Data, Data> {
         /**
-         * Committed owner-thread value.
-         */
-        int value;
-
-        /**
          * Immutable amount of work per dispatch.
          */
         private final int rounds;
-
         /**
          * Independently owned snapshot/result reused after the phase barrier.
          */
         private final Data data = new Data();
+        /**
+         * Committed owner-thread value.
+         */
+        int value;
 
         /**
          * @param rounds arithmetic rounds per dispatch
@@ -342,7 +342,7 @@ public final class EcsCleanupWorkload implements Workload {
         }
 
         /**
-         * @param input independent state
+         * @param input   independent state
          * @param context restricted context
          * @return calculated state
          */
@@ -356,7 +356,7 @@ public final class EcsCleanupWorkload implements Workload {
         }
 
         /**
-         * @param result completed state
+         * @param result  completed state
          * @param context owner context
          */
         @Override

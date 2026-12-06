@@ -1,31 +1,20 @@
 package dev.sixik.sdmal.impl.ecs;
 
-import dev.sixik.sdmal.core.utils.ObjectArrayView;
-
 import dev.sixik.sdmal.api.ecs.EcsObjectManager;
 import dev.sixik.sdmal.api.ecs.EcsPersistenceException;
 import dev.sixik.sdmal.core.ecs.codecs.NbtAccess;
+import dev.sixik.sdmal.core.utils.ObjectArrayView;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import net.minecraft.nbt.*;
 
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.zip.GZIPInputStream;
-
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
 
 /**
  * Owner-thread file session with bounded compressed-NBT reads, backup recovery and guarded replacement.
@@ -88,115 +77,12 @@ public final class EcsObjectFileStorage {
     }
 
     /**
-     * @return true after a successful load, including an absent initial archive
-     */
-    public boolean isWritable() {
-        return writable;
-    }
-
-    /**
-     * Loads a fresh manager, recovering a previous backup only for corrupt/missing primary data.
-     * Unsupported future archive formats block this session rather than rolling data backward.
-     *
-     * @param manager fresh owner-thread manager
-     * @return immutable load diagnostics, including backup recovery and unresolved objects
-     * @throws IOException           if neither archive can be loaded safely; saving stays disabled
-     * @throws IllegalStateException if called twice, on the wrong thread or with a used manager
-     */
-    public List<String> load(EcsObjectManager manager) throws IOException {
-        manager.checkThread();
-        if (loaded) throw new IllegalStateException("Archive session has already attempted loading");
-        loaded = true;
-        IOException primaryFailure = null;
-        if (exists(file)) {
-            try {
-                List<String> warnings = restore(file, manager);
-                writable = true;
-                return warnings;
-            } catch (EcsPersistenceException.FutureFormat future) {
-                throw new IOException("Newer ECS archive left untouched: " + file, future);
-            } catch (EcsPersistenceException | IOException failure) {
-                primaryFailure = new IOException("Could not load ECS archive " + file, failure);
-            }
-        }
-        if (exists(backup)) {
-            try {
-                List<String> warnings = new ObjectArrayList<>(restore(backup, manager));
-                warnings.add("Recovered previous ECS archive from " + backup);
-                recoveredBackup = true;
-                writable = true;
-                return ObjectArrayView.copyOf(warnings);
-            } catch (EcsPersistenceException | IOException failure) {
-                IOException error = new IOException("Could not load ECS backup " + backup, failure);
-                if (primaryFailure != null) error.addSuppressed(primaryFailure);
-                throw error;
-            }
-        }
-        if (primaryFailure != null) throw primaryFailure;
-        CompoundTag empty = new CompoundTag();
-        empty.putInt("format", EcsObjectManager.ARCHIVE_FORMAT);
-        empty.putLong("tick", 0);
-        empty.put("objects", new ListTag());
-        List<String> warnings = manager.readNbt(empty);
-        writable = true;
-        return warnings;
-    }
-
-    /**
-     * Captures and validates a temporary archive before replacing the primary file.
-     * A valid previous primary is copied to .bak before replacement. Writes are
-     * forced to the file; atomic rename is used where the filesystem supports it.
-     *
-     * @param manager live owner-thread manager
-     * @throws IOException                     if loading failed/not attempted, serialization exceeds limits or disk IO fails
-     * @throws EcsPersistenceException if a durable component cannot be serialized safely
-     */
-    public void save(EcsObjectManager manager) throws IOException {
-        manager.checkThread();
-        if (!writable) throw new IOException("Saving disabled because ECS archive was not loaded safely: " + file);
-        CompoundTag snapshot = manager.writeNbt();
-        Files.createDirectories(file.getParent());
-        Path temporary = Files.createTempFile(file.getParent(), "ecs-", ".tmp");
-        Path backupTemporary = null;
-        try {
-            try (var output = Files.newOutputStream(temporary)) {
-                NbtIo.writeCompressed(snapshot, output);
-            }
-            force(temporary);
-            readTag(temporary);
-            if (exists(file)) {
-                CompoundTag previous = null;
-                try {
-                    previous = readTag(file);
-                } catch (IOException failure) {
-                    if (!recoveredBackup) throw failure;
-                }
-                if (previous != null && (!(previous.get("format") instanceof IntTag format)
-                        || NbtAccess.number(format).intValue() != EcsObjectManager.ARCHIVE_FORMAT))
-                    throw new IOException("Existing ECS archive has an unsupported format; left untouched: " + file);
-            }
-            if (exists(file) && !recoveredBackup) {
-                backupTemporary = Files.createTempFile(file.getParent(), "ecs-backup-", ".tmp");
-                Files.copy(file, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
-                force(backupTemporary);
-                replace(backupTemporary, backup);
-                backupTemporary = null;
-            }
-            replace(temporary, file);
-            recoveredBackup = false;
-        } finally {
-            Files.deleteIfExists(temporary);
-            if (backupTemporary != null) Files.deleteIfExists(backupTemporary);
-        }
-    }
-
-    /**
      * Reads and restores one candidate without mutating the file.
      *
      * @param source  primary or backup archive path
      * @param manager fresh owner-thread manager
      * @return immutable restore diagnostics
-     * @throws IOException                     for malformed compressed NBT
+     * @throws IOException             for malformed compressed NBT
      * @throws EcsPersistenceException for an invalid archive envelope
      */
     private static List<String> restore(Path source, EcsObjectManager manager) throws IOException {
@@ -270,6 +156,109 @@ public final class EcsObjectFileStorage {
             Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException ignored) {
             Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /**
+     * @return true after a successful load, including an absent initial archive
+     */
+    public boolean isWritable() {
+        return writable;
+    }
+
+    /**
+     * Loads a fresh manager, recovering a previous backup only for corrupt/missing primary data.
+     * Unsupported future archive formats block this session rather than rolling data backward.
+     *
+     * @param manager fresh owner-thread manager
+     * @return immutable load diagnostics, including backup recovery and unresolved objects
+     * @throws IOException           if neither archive can be loaded safely; saving stays disabled
+     * @throws IllegalStateException if called twice, on the wrong thread or with a used manager
+     */
+    public List<String> load(EcsObjectManager manager) throws IOException {
+        manager.checkThread();
+        if (loaded) throw new IllegalStateException("Archive session has already attempted loading");
+        loaded = true;
+        IOException primaryFailure = null;
+        if (exists(file)) {
+            try {
+                List<String> warnings = restore(file, manager);
+                writable = true;
+                return warnings;
+            } catch (EcsPersistenceException.FutureFormat future) {
+                throw new IOException("Newer ECS archive left untouched: " + file, future);
+            } catch (EcsPersistenceException | IOException failure) {
+                primaryFailure = new IOException("Could not load ECS archive " + file, failure);
+            }
+        }
+        if (exists(backup)) {
+            try {
+                List<String> warnings = new ObjectArrayList<>(restore(backup, manager));
+                warnings.add("Recovered previous ECS archive from " + backup);
+                recoveredBackup = true;
+                writable = true;
+                return ObjectArrayView.copyOf(warnings);
+            } catch (EcsPersistenceException | IOException failure) {
+                IOException error = new IOException("Could not load ECS backup " + backup, failure);
+                if (primaryFailure != null) error.addSuppressed(primaryFailure);
+                throw error;
+            }
+        }
+        if (primaryFailure != null) throw primaryFailure;
+        CompoundTag empty = new CompoundTag();
+        empty.putInt("format", EcsObjectManager.ARCHIVE_FORMAT);
+        empty.putLong("tick", 0);
+        empty.put("objects", new ListTag());
+        List<String> warnings = manager.readNbt(empty);
+        writable = true;
+        return warnings;
+    }
+
+    /**
+     * Captures and validates a temporary archive before replacing the primary file.
+     * A valid previous primary is copied to .bak before replacement. Writes are
+     * forced to the file; atomic rename is used where the filesystem supports it.
+     *
+     * @param manager live owner-thread manager
+     * @throws IOException             if loading failed/not attempted, serialization exceeds limits or disk IO fails
+     * @throws EcsPersistenceException if a durable component cannot be serialized safely
+     */
+    public void save(EcsObjectManager manager) throws IOException {
+        manager.checkThread();
+        if (!writable) throw new IOException("Saving disabled because ECS archive was not loaded safely: " + file);
+        CompoundTag snapshot = manager.writeNbt();
+        Files.createDirectories(file.getParent());
+        Path temporary = Files.createTempFile(file.getParent(), "ecs-", ".tmp");
+        Path backupTemporary = null;
+        try {
+            try (var output = Files.newOutputStream(temporary)) {
+                NbtIo.writeCompressed(snapshot, output);
+            }
+            force(temporary);
+            readTag(temporary);
+            if (exists(file)) {
+                CompoundTag previous = null;
+                try {
+                    previous = readTag(file);
+                } catch (IOException failure) {
+                    if (!recoveredBackup) throw failure;
+                }
+                if (previous != null && (!(previous.get("format") instanceof IntTag format)
+                        || NbtAccess.number(format).intValue() != EcsObjectManager.ARCHIVE_FORMAT))
+                    throw new IOException("Existing ECS archive has an unsupported format; left untouched: " + file);
+            }
+            if (exists(file) && !recoveredBackup) {
+                backupTemporary = Files.createTempFile(file.getParent(), "ecs-backup-", ".tmp");
+                Files.copy(file, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
+                force(backupTemporary);
+                replace(backupTemporary, backup);
+                backupTemporary = null;
+            }
+            replace(temporary, file);
+            recoveredBackup = false;
+        } finally {
+            Files.deleteIfExists(temporary);
+            if (backupTemporary != null) Files.deleteIfExists(backupTemporary);
         }
     }
 }

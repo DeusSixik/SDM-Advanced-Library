@@ -1,9 +1,9 @@
 package dev.sixik.sdmal.core.utils;
 
 import it.unimi.dsi.fastutil.objects.AbstractObjectList;
+import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import it.unimi.dsi.fastutil.objects.ObjectLists;
-import it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 
 import java.util.Collection;
 import java.util.Objects;

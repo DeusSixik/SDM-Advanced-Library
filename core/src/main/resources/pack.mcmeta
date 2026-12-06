@@ -1,6 +1,8 @@
 {
   "pack": {
     "description": "sdmal resources",
-    ${pack_metadata}
-  }
+    ${
+  pack_metadata
+}
+}
 }

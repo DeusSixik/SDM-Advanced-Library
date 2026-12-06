@@ -6,17 +6,17 @@ import java.util.Objects;
  * One prepared recipe. Values must be deeply immutable or explicitly safe for concurrent reads;
  * the library copies index structures, not arbitrary user objects. Never wrap a live native Recipe.
  *
- * @param id globally unique recipe id within one manager
- * @param type shared typed category token
+ * @param id    globally unique recipe id within one manager
+ * @param type  shared typed category token
  * @param value immutable detached recipe data
- * @param <R> prepared data type
+ * @param <R>   prepared data type
  */
 public record RecipeEntry<R>(String id, RecipeType<?, R> type, R value) {
     /**
      * Validates the immutable recipe envelope.
      *
-     * @param id namespaced recipe id
-     * @param type shared category token
+     * @param id    namespaced recipe id
+     * @param type  shared category token
      * @param value immutable prepared value
      */
     public RecipeEntry {

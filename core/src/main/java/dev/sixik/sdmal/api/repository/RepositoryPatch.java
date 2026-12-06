@@ -33,7 +33,7 @@ public final class RepositoryPatch {
      * Sets a field to one strict JSON value without involving Gson reflection on the application type.
      *
      * @param field top-level JSON name
-     * @param json complete JSON value, including "null" when desired
+     * @param json  complete JSON value, including "null" when desired
      * @return this builder
      * @throws IllegalArgumentException for an unsafe field name or invalid JSON
      */

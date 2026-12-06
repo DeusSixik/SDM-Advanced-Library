@@ -1,14 +1,9 @@
 package dev.sixik.sdmal.example.ecs.multiblock;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
 import dev.sixik.sdmal.api.ecs.ComponentRegistry;
 import dev.sixik.sdmal.api.ecs.minecraft.LevelEcsManagers;
 import dev.sixik.sdmal.example.ecs.blockentity.EcsExampleBlock;
-
 import io.netty.buffer.Unpooled;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -24,7 +19,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.BlockHitResult;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -32,14 +26,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
  * Exercises real controller/component scheduling against a mutable, controlled Level boundary.
@@ -78,6 +69,39 @@ class MultiblockExampleTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         ComponentRegistry.instance().registerServices();
+    }
+
+    /**
+     * Returns an independent required-part coordinate for mutation of the fixture world.
+     *
+     * @param index required-part ordinal
+     * @return immutable coordinate
+     */
+    private static BlockPos part(int index) {
+        var pos = new BlockPos.MutableBlockPos();
+        MultiblockPattern.position(ORIGIN, index, pos);
+        return pos.immutable();
+    }
+
+    /**
+     * @return unbound controller shell with a registered vanilla fixture type that accepts the
+     * supplied state
+     */
+    private static MultiblockControllerBlockEntity shell() {
+        try {
+            Class<?> holder;
+            try {
+                holder = Class.forName("net.minecraft.world.level.block.entity.BlockEntityTypes");
+            } catch (ClassNotFoundException legacy) {
+                holder = BlockEntityType.class;
+            }
+            return new MultiblockControllerBlockEntity(
+                    (BlockEntityType<?>) holder.getField("FURNACE").get(null),
+                    ORIGIN,
+                    Blocks.FURNACE.defaultBlockState());
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
     }
 
     /**
@@ -387,14 +411,14 @@ class MultiblockExampleTest {
                 assertInstanceOf(
                         TranslatableContents.class, messages.getAllValues().get(1).getContents());
         assertEquals("message.sdmal.ecs_multiblock.missing", missing.getKey());
-        assertArrayEquals(new Object[] {14, 64, 14}, Arrays.copyOfRange(missing.getArgs(), 1, 4));
+        assertArrayEquals(new Object[]{14, 64, 14}, Arrays.copyOfRange(missing.getArgs(), 1, 4));
         shell.setRemoved();
     }
 
     /**
      * Reused primitive frames cap correctly without overflow even for invalid saved integer values.
      *
-     * @param energy captured stored value
+     * @param energy   captured stored value
      * @param expected bounded result
      */
     @ParameterizedTest
@@ -421,42 +445,9 @@ class MultiblockExampleTest {
     }
 
     /**
-     * Returns an independent required-part coordinate for mutation of the fixture world.
-     *
-     * @param index required-part ordinal
-     * @return immutable coordinate
-     */
-    private static BlockPos part(int index) {
-        var pos = new BlockPos.MutableBlockPos();
-        MultiblockPattern.position(ORIGIN, index, pos);
-        return pos.immutable();
-    }
-
-    /**
-     * @return unbound controller shell with a registered vanilla fixture type that accepts the
-     *     supplied state
-     */
-    private static MultiblockControllerBlockEntity shell() {
-        try {
-            Class<?> holder;
-            try {
-                holder = Class.forName("net.minecraft.world.level.block.entity.BlockEntityTypes");
-            } catch (ClassNotFoundException legacy) {
-                holder = BlockEntityType.class;
-            }
-            return new MultiblockControllerBlockEntity(
-                    (BlockEntityType<?>) holder.getField("FURNACE").get(null),
-                    ORIGIN,
-                    Blocks.FURNACE.defaultBlockState());
-        } catch (ReflectiveOperationException failure) {
-            throw new AssertionError(failure);
-        }
-    }
-
-    /**
      * Mocks world access while executing real shell lifecycle, ECS scheduling and snapshot code.
      *
-     * @param shell exact installed controller
+     * @param shell  exact installed controller
      * @param client side flag
      * @return registered world fixture
      */

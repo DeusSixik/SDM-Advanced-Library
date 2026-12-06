@@ -1,0 +1,26 @@
+apply plugin: 'maven-publish'
+
+def jitpackGroup = providers.gradleProperty('jitpackGroup').getOrElse('com.github.DeusSixik.SDM-Advanced-Library')
+def jitpackVersion = providers.gradleProperty('jitpackVersion').getOrElse(mod_version)
+
+ext.registerPublishedArtifacts = { String name, binaryJar, sourcesJar ->
+    tasks.register('buildAndCollect', Copy) {
+        group = 'build'
+        dependsOn tasks.named('build')
+        from binaryJar, sourcesJar
+        into rootProject.layout.buildDirectory.dir("libs/${mod_version}")
+    }
+
+    publishing.publications.create('library', MavenPublication) {
+        groupId = jitpackGroup
+        artifactId = name
+        version = jitpackVersion
+        pom.packaging = 'jar'
+        // Loader JARs already embed shared code and drivers. Publish the production files as-is.
+        artifact(providers.provider { files(binaryJar).singleFile }) { builtBy binaryJar }
+        artifact(providers.provider { files(sourcesJar).singleFile }) {
+            classifier = 'sources'
+            builtBy sourcesJar
+        }
+    }
+}

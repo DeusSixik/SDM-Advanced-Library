@@ -1,21 +1,19 @@
 package dev.sixik.sdmal.core.ecs.serialization;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.Component;
 import dev.sixik.sdmal.api.ecs.annotations.EcsSync;
 import dev.sixik.sdmal.api.ecs.annotations.EcsUseNetworkAdapter;
 import dev.sixik.sdmal.api.ecs.serialization.EcsNetworkSerializer;
 import dev.sixik.sdmal.api.ecs.serialization.EcsNetworkSerializers;
-
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
-
 import net.minecraft.network.FriendlyByteBuf;
-
 import org.junit.jupiter.api.Test;
 
 import java.lang.invoke.MethodHandles;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Checks typed primitive field access against the original public boxed formats, including volatile access.
@@ -23,6 +21,7 @@ import java.lang.invoke.MethodHandles;
 class PrimitiveWireTest {
     /**
      * Every native field writer must be byte-identical to its public adapter in both access modes.
+     *
      * @throws Exception if a fixture field cannot be reflected
      */
     @Test
@@ -34,7 +33,7 @@ class PrimitiveWireTest {
             var type = (Class<Object>) EcsTypes.boxed(field.getType());
             EcsNetworkSerializer<Object> serializer = EcsNetworkSerializers.serializer(type);
             var access = lookup.findVarHandle(Values.class, field.getName(), field.getType());
-            for (boolean volatileAccess : new boolean[] {false, true}) {
+            for (boolean volatileAccess : new boolean[]{false, true}) {
                 var member =
                         new EcsNetworkMember(
                                 field.getName(),
@@ -146,7 +145,7 @@ class PrimitiveWireTest {
      */
     public static final class VarInt implements EcsNetworkSerializer<Integer> {
         /**
-         * @param wire destination
+         * @param wire  destination
          * @param value primitive value boxed by the custom adapter API
          */
         @Override

@@ -2,7 +2,6 @@ package dev.sixik.sdmal.core.ecs.serialization;
 
 import dev.sixik.sdmal.api.ecs.serialization.EcsNetworkSerializer;
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializationException;
-
 import net.minecraft.network.FriendlyByteBuf;
 
 /**

@@ -16,14 +16,15 @@ class RepositoryPatchTest {
     /**
      * Temporary filesystem repository root.
      */
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     /**
      * Unsafe field paths cannot become SQL identifiers or MongoDB update paths.
      */
     @Test
     void fields_invalidNames_rejectsPathsAndOperators() {
-        for (String name : new String[] {"", ".", "price.total", "$set", "a\0b", "a b", "1price", "x".repeat(129)}) {
+        for (String name : new String[]{"", ".", "price.total", "$set", "a\0b", "a b", "1price", "x".repeat(129)}) {
             assertThrows(IllegalArgumentException.class, () -> new RepositoryPatch().set(name, 1), name);
             assertThrows(IllegalArgumentException.class, () -> new RepositoryPatch().unset(name), name);
         }
@@ -36,7 +37,7 @@ class RepositoryPatchTest {
      */
     @Test
     void setJson_invalidFragments_rejectsLenientInput() {
-        for (String json : new String[] {"", " ", "NaN", "Infinity", "{a:1}", "[1,]", "1 2", "/*x*/1", "'text'"}) {
+        for (String json : new String[]{"", " ", "NaN", "Infinity", "{a:1}", "[1,]", "1 2", "/*x*/1", "'text'"}) {
             assertThrows(IllegalArgumentException.class, () -> new RepositoryPatch().setJson("field", json), json);
         }
         assertThrows(IllegalArgumentException.class, () -> new RepositoryPatch().set("field", Double.NaN));
@@ -65,7 +66,7 @@ class RepositoryPatchTest {
     @Test
     void fileManagers_openPatchable_reportsUnsupportedCapability() {
         try (var json = Repositories.json(directory.resolve("json"));
-                var nbt = Repositories.nbt(directory.resolve("nbt"))) {
+             var nbt = Repositories.nbt(directory.resolve("nbt"))) {
             assertThrows(UnsupportedOperationException.class,
                     () -> json.openPatchable("shops", PatchRepositoryContract.DEFINITION));
             assertThrows(UnsupportedOperationException.class,

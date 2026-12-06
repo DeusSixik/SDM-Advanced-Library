@@ -1,16 +1,11 @@
 package dev.sixik.sdmal.core.repository;
 
 import dev.sixik.sdmal.api.repository.RepositoryException;
-
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
-import java.io.IOException;
+import java.io.*;
 
 /**
  * Bounded, uncompressed NBT encoding shared by repository value and file codecs.

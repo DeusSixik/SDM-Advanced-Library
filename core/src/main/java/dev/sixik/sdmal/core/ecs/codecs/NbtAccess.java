@@ -1,13 +1,9 @@
 package dev.sixik.sdmal.core.ecs.codecs;
 
+import net.minecraft.nbt.*;
+
 import java.util.Set;
 import java.util.UUID;
-
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntArrayTag;
-import net.minecraft.nbt.NumericTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 
 /**
  * Bridges the NBT accessor changes while preserving the original on-disk ECS format.

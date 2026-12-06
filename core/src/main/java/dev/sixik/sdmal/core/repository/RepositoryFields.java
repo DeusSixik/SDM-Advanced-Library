@@ -1,11 +1,7 @@
 package dev.sixik.sdmal.core.repository;
 
 import dev.sixik.sdmal.api.repository.RepositoryDefinition;
-import dev.sixik.sdmal.internal.driver.gson.Gson;
-import dev.sixik.sdmal.internal.driver.gson.GsonBuilder;
-import dev.sixik.sdmal.internal.driver.gson.JsonElement;
-import dev.sixik.sdmal.internal.driver.gson.JsonObject;
-import dev.sixik.sdmal.internal.driver.gson.Strictness;
+import dev.sixik.sdmal.internal.driver.gson.*;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -33,7 +29,8 @@ public final class RepositoryFields {
     /**
      * Prevents construction.
      */
-    private RepositoryFields() {}
+    private RepositoryFields() {
+    }
 
     /**
      * Validates one portable top-level property name.
@@ -91,7 +88,7 @@ public final class RepositoryFields {
     /**
      * Applies captured operations to an independent field map.
      *
-     * @param source current complete document
+     * @param source  current complete document
      * @param changes replacements or Java null removals
      * @return patched independent document
      */
@@ -111,10 +108,10 @@ public final class RepositoryFields {
      * Decodes a complete field document and checks its persisted identity.
      *
      * @param definition application key and JSON codec
-     * @param key encoded database key
-     * @param fields complete JSON fragments
-     * @param <K> key type
-     * @param <V> value type
+     * @param key        encoded database key
+     * @param fields     complete JSON fragments
+     * @param <K>        key type
+     * @param <V>        value type
      * @return decoded candidate with matching identity
      */
     public static <K, V> V decode(

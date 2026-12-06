@@ -1,11 +1,11 @@
 package dev.sixik.sdmal.api.ecs;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Verifies manager membership, callback cleanup and permanent closure.
@@ -34,7 +34,8 @@ class EcsObjectManagerTest {
     @Test
     void tickAll_failingObject_ticksRemainingObjects() {
         EcsObjectManager manager = new EcsObjectManager();
-        manager.create().attach(new Component() {});
+        manager.create().attach(new Component() {
+        });
         AtomicInteger ticks = new AtomicInteger();
         manager.create().attach(new Counter(ticks, true));
         manager.create().attach(new Counter(ticks, false));
@@ -159,7 +160,7 @@ class EcsObjectManagerTest {
          * Configures tick counting and failure.
          *
          * @param ticks shared counter, non-null
-         * @param fail whether to throw after counting
+         * @param fail  whether to throw after counting
          */
         Counter(AtomicInteger ticks, boolean fail) {
             this.ticks = ticks;

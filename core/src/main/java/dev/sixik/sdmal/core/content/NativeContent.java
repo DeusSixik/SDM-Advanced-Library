@@ -1,5 +1,14 @@
 package dev.sixik.sdmal.core.content;
 
+import dev.sixik.sdmal.api.content.annotations.EntitySettings;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+
 //? if >=1.19.3 {
 import net.minecraft.core.registries.BuiltInRegistries;
 //?} else {
@@ -10,14 +19,6 @@ import net.minecraft.world.level.material.Material;
 /*import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 *///?}
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.level.block.state.BlockBehaviour;
-import dev.sixik.sdmal.api.content.annotations.EntitySettings;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobCategory;
 //? if >=1.19.3
 import net.minecraft.world.level.material.MapColor;
 
@@ -28,12 +29,17 @@ final class NativeContent {
     /**
      * Prevents utility construction.
      */
-    private NativeContent() {}
+    private NativeContent() {
+    }
+
     /**
      * @param id validated namespaced id
      * @return native identifier
      */
-    static ResourceLocation id(String id) { return java.util.Objects.requireNonNull(ResourceLocation.tryParse(id), "Invalid content id: " + id); }
+    static ResourceLocation id(String id) {
+        return java.util.Objects.requireNonNull(ResourceLocation.tryParse(id), "Invalid content id: " + id);
+    }
+
     /**
      * @param id registered block id
      * @return keyed default stone-like properties
@@ -43,15 +49,16 @@ final class NativeContent {
         var properties = BlockBehaviour.Properties.of().mapColor(MapColor.STONE);
         //?} else {
         /*var properties = BlockBehaviour.Properties.of(Material.STONE);
-        *///?}
+         *///?}
         properties.strength(1.5f);
         //? if >=1.21.2
         //properties.setId(ResourceKey.create(Registries.BLOCK, id(id)));
         return properties;
     }
+
     /**
-     * @param id registered item id
-     * @param tab legacy creative tab or null
+     * @param id        registered item id
+     * @param tab       legacy creative tab or null
      * @param blockItem whether block translation keys should be used
      * @return keyed native properties
      */
@@ -65,10 +72,12 @@ final class NativeContent {
         //if (blockItem) properties.useBlockDescriptionPrefix();
         return properties;
     }
+
     /**
      * Rejects collisions with existing native entries instead of silently replacing another mod's content.
+     *
      * @param kind native registry kind
-     * @param id planned registry identifier
+     * @param id   planned registry identifier
      */
     static void requireVacant(ContentKind kind, String id) {
         var key = id(id);
@@ -80,6 +89,7 @@ final class NativeContent {
             case TAB -> BuiltInRegistries.CREATIVE_MODE_TAB.containsKey(key);
             case ENTITY -> BuiltInRegistries.ENTITY_TYPE.containsKey(key);
             case MENU -> BuiltInRegistries.MENU.containsKey(key);
+            default -> throw new IllegalArgumentException("No vacancy check for " + kind);
         };
         //?} else {
         /*boolean occupied = switch (kind) {
@@ -89,6 +99,7 @@ final class NativeContent {
             case TAB -> false;
             case ENTITY -> Registry.ENTITY_TYPE.containsKey(key);
             case MENU -> Registry.MENU.containsKey(key);
+            default -> throw new IllegalArgumentException("No vacancy check for " + kind);
         };
         *///?}
         if (occupied) throw new IllegalStateException("Native " + kind + " id is already registered: " + id);
@@ -113,8 +124,8 @@ final class NativeContent {
     /**
      * Creates the native type with a cached constructor factory and optional settings.
      *
-     * @param id registry identity
-     * @param factory native world entity factory
+     * @param id       registry identity
+     * @param factory  native world entity factory
      * @param settings optional dimensions and tracking settings
      * @return unregistered entity type
      */
@@ -128,7 +139,7 @@ final class NativeContent {
         }
         //? if >=1.21.2 {
         /*return builder.build(ResourceKey.create(Registries.ENTITY_TYPE, id(id)));
-        *///?} else {
+         *///?} else {
         return builder.build(id);
         //?}
     }

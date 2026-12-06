@@ -4,7 +4,6 @@ import dev.sixik.sdmal.api.ecs.Component;
 import dev.sixik.sdmal.api.ecs.serialization.EcsNetworkSerializer;
 import dev.sixik.sdmal.api.ecs.serialization.TypeRef;
 import dev.sixik.sdmal.api.ecs.sync.FieldCodec;
-
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.network.FriendlyByteBuf;
 
@@ -220,6 +219,7 @@ public final class NetworkSerialization {
 
     /**
      * Checks whether a component requires a binary body instead of a stateless hosted record.
+     *
      * @param type concrete component class
      * @return whether the automatic schema contains synchronized fields
      */

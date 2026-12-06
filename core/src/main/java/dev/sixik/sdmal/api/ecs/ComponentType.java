@@ -19,43 +19,21 @@ import java.util.function.Supplier;
 public final class ComponentType<C extends Component> {
 
     /**
-     * What to do when an object already holds a component of this type.
-     */
-    public enum DuplicatePolicy {
-        /**
-         * Add as-is; several components of the same type may coexist.
-         */
-        ALLOW_MULTIPLE,
-        /**
-         * Reject with {@link DuplicateComponentException}.
-         */
-        REJECT,
-        /**
-         * Detach the old component and install the new one atomically.
-         */
-        REPLACE
-    }
-
-    /**
      * Stable object UUID or component registry identifier, never null.
      */
     private final String id;
-
     /**
      * Runtime class of components described by this type, never null.
      */
     private final Class<C> componentClass;
-
     /**
      * Policy applied when this type is already attached, never null.
      */
     private final DuplicatePolicy duplicatePolicy;
-
     /**
      * Supplier creating fresh detached instances of the component class.
      */
     private final Supplier<C> factory;
-
     /**
      * Cached inherited thread and tick-deadline restrictions.
      */
@@ -174,5 +152,23 @@ public final class ComponentType<C extends Component> {
     @Override
     public String toString() {
         return "ComponentType{id='" + id + "'}";
+    }
+
+    /**
+     * What to do when an object already holds a component of this type.
+     */
+    public enum DuplicatePolicy {
+        /**
+         * Add as-is; several components of the same type may coexist.
+         */
+        ALLOW_MULTIPLE,
+        /**
+         * Reject with {@link DuplicateComponentException}.
+         */
+        REJECT,
+        /**
+         * Detach the old component and install the new one atomically.
+         */
+        REPLACE
     }
 }

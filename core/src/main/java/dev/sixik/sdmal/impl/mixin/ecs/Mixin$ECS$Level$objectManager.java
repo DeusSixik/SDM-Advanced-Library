@@ -12,16 +12,21 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Associates each Minecraft world with its own ECS manager. */
+/**
+ * Associates each Minecraft world with its own ECS manager.
+ */
 @Mixin(Level.class)
 public class Mixin$ECS$Level$objectManager implements LevelEcsAccess {
 
-    /** Manager registered after construction; null before the constructor callback. */
+    /**
+     * Manager registered after construction; null before the constructor callback.
+     */
     @Unique
     private EcsObjectManager sdm$manager;
 
     /**
      * Registers this world after the base constructor has initialized it.
+     *
      * @param ci callback state supplied by Mixin
      */
     @Inject(method = "<init>", at = @At("RETURN"))
@@ -33,6 +38,7 @@ public class Mixin$ECS$Level$objectManager implements LevelEcsAccess {
 
     /**
      * Returns the manager registered for this world instance.
+     *
      * @return manager, non-null after the constructor callback
      */
     @Override
@@ -42,6 +48,7 @@ public class Mixin$ECS$Level$objectManager implements LevelEcsAccess {
 
     /**
      * Unregisters this world and reports lifecycle failures after cleanup.
+     *
      * @param ci callback state supplied by Mixin
      */
     @Inject(method = "close", at = @At("HEAD"))

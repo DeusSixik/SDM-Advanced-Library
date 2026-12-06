@@ -1,23 +1,24 @@
 package dev.sixik.sdmal.example.repository;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.ComponentRegistry;
 import dev.sixik.sdmal.api.ecs.EcsObjectManager;
 import dev.sixik.sdmal.api.repository.Repositories;
 import dev.sixik.sdmal.example.ecs.shop.CatalogComponent;
 import dev.sixik.sdmal.example.ecs.shop.ShopEcsExample;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Uses a real IO thread and an explicit owner-thread queue to prove capture/apply boundaries.
@@ -26,7 +27,8 @@ class AsyncEcsRepositoryExampleTest {
     /**
      * Isolated file backend.
      */
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     /**
      * Prepares Minecraft serialization dependencies and the ordinary example component type.
@@ -45,8 +47,8 @@ class AsyncEcsRepositoryExampleTest {
     void saveShop_mutationBeforeIo_savesOriginalSnapshot() throws Exception {
         var worker = Executors.newSingleThreadExecutor();
         try (var manager = Repositories.json(directory);
-                var repository = manager.open("shops", ShopRepositoryExample.DEFINITION);
-                var ecs = new EcsObjectManager()) {
+             var repository = manager.open("shops", ShopRepositoryExample.DEFINITION);
+             var ecs = new EcsObjectManager()) {
             var shop = ShopEcsExample.createShop(ecs, "captured", 5);
             var pendingIo = new ArrayBlockingQueue<Runnable>(1);
             var save = AsyncEcsRepositoryExample.saveShop(shop, repository, pendingIo::add);
@@ -68,9 +70,9 @@ class AsyncEcsRepositoryExampleTest {
     void archive_roundTrip_appliesOnlyAfterOwnerQueueRuns() throws Exception {
         var worker = Executors.newSingleThreadExecutor();
         try (var manager = Repositories.nbt(directory);
-                var repository = manager.open("archive", AsyncEcsRepositoryExample.ARCHIVES);
-                var source = new EcsObjectManager();
-                var target = new EcsObjectManager()) {
+             var repository = manager.open("archive", AsyncEcsRepositoryExample.ARCHIVES);
+             var source = new EcsObjectManager();
+             var target = new EcsObjectManager()) {
             var shop = ShopEcsExample.createShop(source, "archived", 8);
             AsyncEcsRepositoryExample.saveArchive(source, repository, worker).get(5, TimeUnit.SECONDS);
 
@@ -97,8 +99,8 @@ class AsyncEcsRepositoryExampleTest {
     void restore_missingArchiveAndClosedBackend_keepFailuresVisible() throws Exception {
         var worker = Executors.newSingleThreadExecutor();
         try (var manager = Repositories.json(directory);
-                var repository = manager.open("archive", AsyncEcsRepositoryExample.ARCHIVES);
-                var target = new EcsObjectManager()) {
+             var repository = manager.open("archive", AsyncEcsRepositoryExample.ARCHIVES);
+             var target = new EcsObjectManager()) {
             var ownerQueue = new ArrayBlockingQueue<Runnable>(1);
             var restored = AsyncEcsRepositoryExample.restoreArchive(target, repository, worker, ownerQueue::add);
             Runnable apply = ownerQueue.poll(5, TimeUnit.SECONDS);
@@ -123,8 +125,8 @@ class AsyncEcsRepositoryExampleTest {
     void saveShop_wrongOwnerThread_rejectsBeforeSubmittingIo() throws Exception {
         var worker = Executors.newSingleThreadExecutor();
         try (var manager = Repositories.json(directory);
-                var repository = manager.open("shops", ShopRepositoryExample.DEFINITION);
-                var ecs = new EcsObjectManager()) {
+             var repository = manager.open("shops", ShopRepositoryExample.DEFINITION);
+             var ecs = new EcsObjectManager()) {
             var shop = ShopEcsExample.createShop(ecs, "owner_only", 0);
             var future = worker.submit(() -> AsyncEcsRepositoryExample.saveShop(shop, repository, worker));
             assertInstanceOf(IllegalStateException.class,

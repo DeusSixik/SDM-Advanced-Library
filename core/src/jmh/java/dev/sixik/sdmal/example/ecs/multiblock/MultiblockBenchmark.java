@@ -9,7 +9,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
-
 import org.openjdk.jmh.annotations.*;
 
 import java.util.concurrent.TimeUnit;
@@ -92,68 +91,64 @@ public class MultiblockBenchmark {
 
     /**
      * Lightweight controlled block reader; it intentionally excludes real Level/chunk overhead.
+     *
+     * @param missing Whether the north-west iron support is missing.
      */
-    private static final class PatternReader implements BlockGetter {
-        /**
-         * Whether the north-west iron support is missing.
-         */
-        private final boolean missing;
-
+        private record PatternReader(boolean missing) implements BlockGetter {
         /**
          * @param missing whether to omit one required support
          */
-        private PatternReader(boolean missing) {
-            this.missing = missing;
+        private PatternReader {
         }
 
-        /**
-         * @param pos queried coordinate @return iron, redstone core or one deliberately missing
-         *     support
-         */
-        @Override
-        public BlockState getBlockState(BlockPos pos) {
-            if (pos.getY() == 65) return Blocks.REDSTONE_BLOCK.defaultBlockState();
-            if (missing && pos.getX() == -1 && pos.getZ() == -1)
-                return Blocks.AIR.defaultBlockState();
-            return Blocks.IRON_BLOCK.defaultBlockState();
-        }
+            /**
+             * @param pos queried coordinate @return iron, redstone core or one deliberately missing
+             *            support
+             */
+            @Override
+            public BlockState getBlockState(BlockPos pos) {
+                if (pos.getY() == 65) return Blocks.REDSTONE_BLOCK.defaultBlockState();
+                if (missing && pos.getX() == -1 && pos.getZ() == -1)
+                    return Blocks.AIR.defaultBlockState();
+                return Blocks.IRON_BLOCK.defaultBlockState();
+            }
 
-        /**
-         * @param pos queried coordinate @return null; fixture supports have no block entities
-         */
-        @Override
-        public BlockEntity getBlockEntity(BlockPos pos) {
-            return null;
-        }
+            /**
+             * @param pos queried coordinate @return null; fixture supports have no block entities
+             */
+            @Override
+            public BlockEntity getBlockEntity(BlockPos pos) {
+                return null;
+            }
 
-        /**
-         * @param pos queried coordinate @return empty fluid
-         */
-        @Override
-        public FluidState getFluidState(BlockPos pos) {
-            return Fluids.EMPTY.defaultFluidState();
-        }
+            /**
+             * @param pos queried coordinate @return empty fluid
+             */
+            @Override
+            public FluidState getFluidState(BlockPos pos) {
+                return Fluids.EMPTY.defaultFluidState();
+            }
 
-        /**
-         * @return fixture world height in blocks
-         */
-        @Override
-        public int getHeight() {
-            return 384;
-        }
+            /**
+             * @return fixture world height in blocks
+             */
+            @Override
+            public int getHeight() {
+                return 384;
+            }
 
-        /**
-         * @return legacy minimum fixture Y in blocks
-         */
-        public int getMinBuildHeight() {
-            return -64;
-        }
+            /**
+             * @return legacy minimum fixture Y in blocks
+             */
+            public int getMinBuildHeight() {
+                return -64;
+            }
 
-        /**
-         * @return modern minimum fixture Y in blocks
-         */
-        public int getMinY() {
-            return -64;
+            /**
+             * @return modern minimum fixture Y in blocks
+             */
+            public int getMinY() {
+                return -64;
+            }
         }
-    }
 }

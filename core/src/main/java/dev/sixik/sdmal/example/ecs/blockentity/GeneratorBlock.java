@@ -24,7 +24,7 @@ public final class GeneratorBlock extends EcsExampleBlock {
      * Creates a machine block without a vanilla ticker.
      *
      * @param properties normal Minecraft block properties
-     * @param type supplier of the consuming mod's registered block entity type
+     * @param type       supplier of the consuming mod's registered block entity type
      */
     public GeneratorBlock(Properties properties, Supplier<? extends BlockEntityType<?>> type) {
         super(properties);
@@ -35,7 +35,7 @@ public final class GeneratorBlock extends EcsExampleBlock {
      * Creates the thin Minecraft shell; ECS components are initialized after world assignment.
      *
      * @param position host coordinate
-     * @param state host block state
+     * @param state    host block state
      * @return new unbound shell
      */
     @Override
@@ -46,9 +46,9 @@ public final class GeneratorBlock extends EcsExampleBlock {
     /**
      * Reports the standalone generator's server-side energy.
      *
-     * @param level server world
+     * @param level    server world
      * @param position clicked coordinate
-     * @param player receiving player
+     * @param player   receiving player
      */
     @Override
     protected void showDebugInfo(Level level, BlockPos position, Player player) {

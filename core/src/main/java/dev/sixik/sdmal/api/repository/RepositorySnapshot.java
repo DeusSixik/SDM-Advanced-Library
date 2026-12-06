@@ -8,15 +8,15 @@ import java.util.UUID;
  * including full replacement and deletion followed by recreation. Mutable values remain mutable;
  * changing the value in memory does not update the repository.
  *
- * @param value detached decoded value
+ * @param value    detached decoded value
  * @param revision token to pass to the next conditional patch
- * @param <V> application value type
+ * @param <V>      application value type
  */
 public record RepositorySnapshot<V>(V value, UUID revision) {
     /**
      * Requires a complete snapshot.
      *
-     * @param value non-null decoded value
+     * @param value    non-null decoded value
      * @param revision non-null write token
      */
     public RepositorySnapshot {

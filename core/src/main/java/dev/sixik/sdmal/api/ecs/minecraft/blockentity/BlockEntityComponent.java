@@ -2,7 +2,6 @@ package dev.sixik.sdmal.api.ecs.minecraft.blockentity;
 
 import dev.sixik.sdmal.api.ecs.Component;
 import dev.sixik.sdmal.api.ecs.annotations.EcsComponent;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 

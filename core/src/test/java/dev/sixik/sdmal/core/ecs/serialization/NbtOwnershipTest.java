@@ -1,35 +1,23 @@
 package dev.sixik.sdmal.core.ecs.serialization;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.sixik.sdmal.api.ecs.Component;
 import dev.sixik.sdmal.api.ecs.annotations.EcsPersist;
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializer;
 import dev.sixik.sdmal.api.ecs.serialization.EcsSerializers;
 import dev.sixik.sdmal.api.ecs.serialization.TypeRef;
-
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 /**
  * Ensures trusted structural adapters retain defensive boundaries around nested consumer adapters.
  */
 class NbtOwnershipTest {
-    /**
-     * Runtime validation preserves trusted ownership only for the library's own structural adapters.
-     */
-    @Test
-    void schemaValidation_preservesBuiltinOwnershipWithoutTrustingCustomAdapters() {
-        var type = new TypeRef<List<Integer>>() {};
-        assertInstanceOf(OwnedNbtSerializer.class, EcsSerializers.serializer(type));
-        assertFalse(EcsSerializers.serializer(MutableValue.class) instanceof OwnedNbtSerializer<?>);
-    }
-
     /**
      * Registers a deliberately stateful consumer format before any container schema is resolved.
      */
@@ -58,6 +46,17 @@ class NbtOwnershipTest {
                         return new MutableValue(owned);
                     }
                 });
+    }
+
+    /**
+     * Runtime validation preserves trusted ownership only for the library's own structural adapters.
+     */
+    @Test
+    void schemaValidation_preservesBuiltinOwnershipWithoutTrustingCustomAdapters() {
+        var type = new TypeRef<List<Integer>>() {
+        };
+        assertInstanceOf(OwnedNbtSerializer.class, EcsSerializers.serializer(type));
+        assertFalse(EcsSerializers.serializer(MutableValue.class) instanceof OwnedNbtSerializer<?>);
     }
 
     /**
@@ -95,7 +94,8 @@ class NbtOwnershipTest {
                                 (tag, key, value) -> tag.put(key, value),
                                 (tag, key, fallback) -> (CompoundTag) tag.get(key))
                         .nbtElement(value -> value, (tag, fallback) -> (CompoundTag) tag)
-                        .network((wire, value) -> {}, wire -> new CompoundTag())
+                        .network((wire, value) -> {
+                        }, wire -> new CompoundTag())
                         .build();
         EcsSerializer<CompoundTag> adapter = EcsSerializers.fromCodec(codec);
         CompoundTag source = new CompoundTag();
@@ -132,7 +132,8 @@ class NbtOwnershipTest {
      *
      * @param tag mutable consumer-owned payload
      */
-    private record MutableValue(CompoundTag tag) {}
+    private record MutableValue(CompoundTag tag) {
+    }
 
     /**
      * Structural list adapter wrapping a custom element adapter.
