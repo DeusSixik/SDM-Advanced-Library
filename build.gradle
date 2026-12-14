@@ -145,7 +145,7 @@ if (isLoader) {
     if (module in ['forge', 'neoforge']) {
         tasks.named('jar', Jar) {
             dependsOn repositoryDrivers
-            from project(':repository-drivers').sourceSets.main.resources
+            from rootProject.file('repository-drivers/src/main/resources')
             doFirst {
                 def metadata = [jars: libraryMetadata()]
                 def metadataFile = layout.buildDirectory.file('generated/jarjar/metadata.json').get().asFile
@@ -160,7 +160,7 @@ if (isLoader) {
     } else if (module == 'fabric') {
         tasks.named('jar', Jar) {
             dependsOn repositoryDrivers
-            from project(':repository-drivers').sourceSets.main.resources
+            from rootProject.file('repository-drivers/src/main/resources')
             from({ repositoryDrivers }) { into 'META-INF/jar' }
         }
         tasks.named('processResources', ProcessResources) {
