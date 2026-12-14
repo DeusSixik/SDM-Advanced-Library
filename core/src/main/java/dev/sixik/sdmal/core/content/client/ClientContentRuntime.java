@@ -48,7 +48,8 @@ public final class ClientContentRuntime {
                         if (name.isEmpty() || name.startsWith("#")) {
                             continue;
                         }
-                        types.add(Class.forName(name, false, loader));
+                        var type = Class.forName(name, false, loader);
+                        if (ContentRuntime.isEnabled(type)) types.add(type);
                     }
                 }
             }

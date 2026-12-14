@@ -26,6 +26,11 @@ public @interface RegisterContent {
     String tab() default "";
 
     /**
+     * @return whether this declaration is enabled only when launched from IntelliJ IDEA
+     */
+    boolean debug() default false;
+
+    /**
      * @return ascending position among automatically added entries; equal positions sort by id
      */
     int ordinal() default 0;

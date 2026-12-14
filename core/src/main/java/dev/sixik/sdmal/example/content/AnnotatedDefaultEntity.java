@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * Minimal native entity: its model-rendered block and block item are generated automatically.
  */
 @RegisterContent(
+        debug = true,
         id = "sdmal:annotated_default_machine",
         tab = "sdmal:annotated_content",
         ordinal = 2)

@@ -8,7 +8,7 @@ import dev.sixik.sdmal.api.content.annotations.RegisterContent;
  * factory. The tab and ordinal are inherited from the entity because this annotation only declares
  * the id.
  */
-@RegisterContent(id = "sdmal:annotated_machine")
+@RegisterContent(debug = true, id = "sdmal:annotated_machine")
 public final class AnnotatedMachine extends RegisteredEntityBlock {
     /**
      * @param properties injected keyed block properties

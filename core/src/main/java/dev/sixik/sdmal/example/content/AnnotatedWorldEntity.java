@@ -11,7 +11,7 @@ import net.minecraft.world.level.Level;
 /**
  * Summonable world entity demonstrating automatic EntityType, attributes, and client renderer binding.
  */
-@RegisterContent(id = "sdmal:annotated_entity")
+@RegisterContent(debug = true, id = "sdmal:annotated_entity")
 @EntitySettings(width = 0.5f, height = 1.975f, trackingRange = 8)
 public final class AnnotatedWorldEntity extends ArmorStand {
     /**

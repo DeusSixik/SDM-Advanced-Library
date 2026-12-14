@@ -12,7 +12,7 @@ import net.minecraft.world.inventory.MenuType;
  * One-row example container using an injected registered type on both physical sides.
  * This temporary inventory demonstrates registration; a persistent machine supplies its own storage.
  */
-@RegisterContent(id = "sdmal:annotated_menu")
+@RegisterContent(debug = true, id = "sdmal:annotated_menu")
 public final class AnnotatedMenu extends ChestMenu {
     /**
      * Creates the client/server inventory layout without manual MenuType fields.

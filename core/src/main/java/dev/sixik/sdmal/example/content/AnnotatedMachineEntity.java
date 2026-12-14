@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * ECS shell whose native block/type/item are registered from annotations, with no static registry
  * fields.
  */
-@RegisterContent(id = "sdmal:annotated_machine", tab = "sdmal:annotated_content", ordinal = 1)
+@RegisterContent(debug = true, id = "sdmal:annotated_machine", tab = "sdmal:annotated_content", ordinal = 1)
 public final class AnnotatedMachineEntity extends EcsBlockEntity {
     /**
      * @param type     injected native registered type

@@ -7,7 +7,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 /**
  * Reuses vanilla armor-stand visuals for the automatically registered example entity.
  */
-@RegisterContent(id = "sdmal:annotated_entity")
+@RegisterContent(debug = true, id = "sdmal:annotated_entity")
 public final class AnnotatedEntityRenderer extends ArmorStandRenderer {
     /**
      * @param context native model, resource, and renderer context provided during client setup

@@ -18,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
 /**
  * First entry in the automatic example tab; no manual loader registration is needed.
  */
-@RegisterContent(id = "sdmal:annotated_token", tab = "sdmal:annotated_content", ordinal = -1)
+@RegisterContent(debug = true, id = "sdmal:annotated_token", tab = "sdmal:annotated_content", ordinal = -1)
 public final class AnnotatedToken extends Item {
     /**
      * @param properties injected registry-key-aware item properties

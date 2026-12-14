@@ -1,6 +1,7 @@
 package dev.sixik.sdmal.core.content;
 
 import dev.sixik.sdmal.SDMAdvancedLibrary;
+import dev.sixik.sdmal.api.content.annotations.RegisterContent;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.CreativeModeTab;
@@ -53,7 +54,8 @@ public final class ContentRuntime {
                     while ((name = reader.readLine()) != null) {
                         name = name.strip();
                         if (name.isEmpty() || name.startsWith("#")) continue;
-                        types.add(Class.forName(name, false, loader));
+                        var type = Class.forName(name, false, loader);
+                        if (isEnabled(type)) types.add(type);
                     }
                 }
             }
@@ -61,6 +63,23 @@ public final class ContentRuntime {
         } catch (ReflectiveOperationException | java.io.IOException failure) {
             throw new IllegalStateException("Cannot read automatic content index", failure);
         }
+    }
+
+    /**
+     * Applies the annotation's IDEA-only debug gate without initializing the declaration.
+     *
+     * @param type indexed declaration
+     * @return whether the declaration participates in this runtime
+     */
+    public static boolean isEnabled(Class<?> type) {
+        var annotation = type.getDeclaredAnnotation(RegisterContent.class);
+        return annotation != null && (!annotation.debug() || isIdea());
+    }
+
+    private static boolean isIdea() {
+        return Boolean.getBoolean("idea.active")
+                || System.getProperty("idea.launcher.port") != null
+                || System.getProperty("idea.launcher.bin.path") != null;
     }
 
     /**

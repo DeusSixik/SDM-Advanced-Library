@@ -6,7 +6,7 @@ import net.minecraft.world.item.Item;
 /**
  * Available through /give, with no automatic creative-tab membership because tab is omitted.
  */
-@RegisterContent(id = "sdmal:annotated_hidden_item")
+@RegisterContent(debug = true, id = "sdmal:annotated_hidden_item")
 public final class AnnotatedHiddenItem extends Item {
     /**
      * @param properties injected native item properties

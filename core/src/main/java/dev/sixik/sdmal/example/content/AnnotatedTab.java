@@ -9,7 +9,7 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Optional customization for a tab otherwise synthesized from the tab ids on content annotations.
  */
-@RegisterContent(id = "sdmal:annotated_content")
+@RegisterContent(debug = true, id = "sdmal:annotated_content")
 public final class AnnotatedTab implements ContentTab {
     /**
      * Creates a stateless customization object.

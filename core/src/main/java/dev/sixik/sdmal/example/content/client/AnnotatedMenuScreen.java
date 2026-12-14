@@ -10,7 +10,7 @@ import net.minecraft.world.entity.player.Inventory;
  * Container screen automatically bound to the menu sharing its annotation id.
  * A vanilla screen subclass keeps this example independent of versioned GUI drawing methods.
  */
-@RegisterContent(id = "sdmal:annotated_menu")
+@RegisterContent(debug = true, id = "sdmal:annotated_menu")
 public final class AnnotatedMenuScreen extends ContainerScreen {
     /**
      * @param menu      automatically created native menu
