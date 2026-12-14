@@ -44,7 +44,7 @@ public final class Repositories {
         if (url == null || !url.startsWith("jdbc:h2:"))
             throw new IllegalArgumentException("Expected jdbc:h2: URL");
         try {
-            Class.forName("dev.sixik.sdmal.internal.driver.h2.Driver");
+            Class.forName("org.h2.Driver");
         } catch (ClassNotFoundException failure) {
             throw new RepositoryException("Bundled H2 driver is missing", failure);
         }

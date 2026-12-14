@@ -47,8 +47,7 @@ tasks.named('jar', Jar) {
 def productionJar = tasks.named('jar')
 if (!obfuscated) {
     // Modern Forge scans the classpath entry containing mods.toml for the mod classes.
-    // The mod JAR already contains the relocated repository drivers.
-    sourceSets.main.runtimeClasspath = files(productionJar, configurations.runtimeClasspath - configurations.repositoryDrivers)
+    sourceSets.main.runtimeClasspath = files(productionJar, configurations.runtimeClasspath)
 }
 if (obfuscated) {
     dependencies { annotationProcessor 'org.spongepowered:mixin:0.8.7:processor' }
@@ -103,7 +102,16 @@ if (obfuscated) {
         archiveClassifier = ''
         output = layout.buildDirectory.file("libs/${mod_id}-forge-${project.version}.jar")
     }
-    productionJar = tasks.named('renameJar')
+    def remappedJar = tasks.named('renameJar')
+    productionJar = tasks.register('packageJarJar', Jar) {
+        group = 'build'
+        dependsOn remappedJar, repositoryDriversConfiguration
+        archiveFileName = "${mod_id}-forge-${project.version}-jarjar.jar"
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        from({ zipTree(remappedJar.get().outputs.files.singleFile) }) {
+            exclude 'META-INF/MANIFEST.MF'
+        }
+    }
     tasks.named('assemble') { dependsOn productionJar }
 }
 registerPublishedArtifacts("sdmal-forge-${mc}", productionJar, tasks.named('sourcesJar'))

@@ -3,8 +3,8 @@ package dev.sixik.sdmal.api.repository;
 import com.google.gson.reflect.TypeToken;
 import dev.sixik.sdmal.api.ecs.Component;
 import dev.sixik.sdmal.core.repository.ComponentRepositoryCodec;
-import dev.sixik.sdmal.internal.driver.gson.Gson;
-import dev.sixik.sdmal.internal.driver.gson.GsonBuilder;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import net.minecraft.nbt.CompoundTag;
 
 import java.lang.reflect.Type;

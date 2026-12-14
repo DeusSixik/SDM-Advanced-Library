@@ -6,7 +6,7 @@ apply from: rootProject.file('build.gradle')
 
 dependencies {
     minecraft "com.mojang:minecraft:${stonecutter.current.version}"
-    implementation project(path: ':repository-drivers', configuration: 'bundledDrivers')
+    implementation project(':repository-drivers')
     testImplementation 'org.ow2.asm:asm-tree:9.9.1'
     testImplementation 'org.mockito:mockito-core:5.20.0'
     testImplementation project(':ecs-processor')

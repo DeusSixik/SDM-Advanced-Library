@@ -34,8 +34,8 @@ try (var manager = Repositories.json(Path.of("data/mymod"));
 | `Repositories.jdbc(dataSource)` | Внешний пул/источник подключений; закрывается только заимствованное подключение |
 | `Repositories.mongo(uri, database)` | MongoDB на официальном драйвере, включённом в мод |
 
-H2 и MongoDB-драйверы изолированы в `dev.sixik.sdmal.internal.driver` и включены
-в каждый загрузчик. Публичный API не раскрывает эти классы. SQL backend использует
+Оригинальные JARы H2, MongoDB, Gson и runtime-зависимостей включаются в каждый
+загрузчик отдельно через Jar-in-Jar. SQL backend использует
 таблицу `sdmal_repository_entries`: имя репозитория, строковый ключ, JSON payload.
 Это документное CRUD-хранилище, не ORM: фильтры по отдельным полям, индексы payload,
 связи и бизнес-транзакции приложение проектирует отдельно. JDBC-подключение к

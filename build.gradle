@@ -125,14 +125,51 @@ if (isLoader) {
     apply from: rootProject.file('gradle/jitpack.gradle')
     def repositoryDrivers = configurations.create('repositoryDrivers') {
         canBeConsumed = false
-        transitive = false
     }
-    dependencies.add(repositoryDrivers.name,
-        dependencies.project(path: ':repository-drivers', configuration: 'bundledDrivers'))
-    tasks.named('jar', Jar) {
-        dependsOn repositoryDrivers
-        from({ repositoryDrivers.collect { zipTree(it) } }) {
-            exclude 'META-INF/MANIFEST.MF', 'META-INF/services/java.sql.Driver'
+    dependencies.add(repositoryDrivers.name, 'org.mongodb:mongodb-driver-sync:5.6.5')
+    dependencies.add(repositoryDrivers.name, 'com.h2database:h2:2.5.252')
+    dependencies.add(repositoryDrivers.name, 'com.google.code.gson:gson:2.13.2')
+    ext.repositoryDriversConfiguration = repositoryDrivers
+    def nestedLibraryPath = { file -> "META-INF/jarjar/${file.name}" }
+    def libraryMetadata = {
+        repositoryDrivers.incoming.artifacts.artifacts.collect { artifact ->
+            def file = artifact.file
+            def id = artifact.id.componentIdentifier
+            [
+                identifier: [group: id.group, artifact: id.module],
+                version: [range: "[${id.version}]", artifactVersion: id.version],
+                path: nestedLibraryPath(file)
+            ]
+        }
+    }
+    if (module in ['forge', 'neoforge']) {
+        tasks.named('jar', Jar) {
+            dependsOn repositoryDrivers
+            from project(':repository-drivers').sourceSets.main.resources
+            doFirst {
+                def metadata = [jars: libraryMetadata()]
+                def metadataFile = layout.buildDirectory.file('generated/jarjar/metadata.json').get().asFile
+                metadataFile.parentFile.mkdirs()
+                metadataFile.text = groovy.json.JsonOutput.toJson(metadata)
+            }
+            from({ repositoryDrivers }) { into 'META-INF/jarjar' }
+            from(layout.buildDirectory.file('generated/jarjar/metadata.json')) {
+                into 'META-INF/jarjar'
+            }
+        }
+    } else if (module == 'fabric') {
+        tasks.named('jar', Jar) {
+            dependsOn repositoryDrivers
+            from project(':repository-drivers').sourceSets.main.resources
+            from({ repositoryDrivers }) { into 'META-INF/jar' }
+        }
+        tasks.named('processResources', ProcessResources) {
+            doLast {
+                def metadataFile = destinationDir.toPath().resolve('fabric.mod.json').toFile()
+                def metadata = new groovy.json.JsonSlurper().parse(metadataFile)
+                metadata.jars = repositoryDrivers.files.collect { [file: "META-INF/jar/${it.name}"] }
+                metadataFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(metadata))
+            }
         }
     }
     tasks.named('processResources', ProcessResources) {

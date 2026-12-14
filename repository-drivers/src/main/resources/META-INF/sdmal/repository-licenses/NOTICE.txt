@@ -15,6 +15,6 @@ Copyright H2 Group
 License: Mozilla Public License 2.0 (MPL-2.0.txt), chosen from its dual license
 Corresponding source: https://github.com/h2database/h2database/tree/version-2.5.252
 
-The distributed bytecode is relocated beneath dev.sixik.sdmal.internal.driver.
-No upstream algorithm or behavior changes are made. The relocation/build recipe
-is repository-drivers/build.gradle in the SDMAL sources.
+The original upstream library JARs are distributed as separate nested JARs inside
+each loader's mod JAR. No upstream algorithm, package, or bytecode changes are made.
+Dependency versions are declared in repository-drivers/build.gradle in the SDMAL sources.

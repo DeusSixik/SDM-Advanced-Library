@@ -3,12 +3,12 @@ package dev.sixik.sdmal.core.repository.mongo;
 import com.google.gson.JsonParser;
 import dev.sixik.sdmal.api.repository.*;
 import dev.sixik.sdmal.core.repository.RepositoryFields;
-import dev.sixik.sdmal.internal.driver.bson.Document;
-import dev.sixik.sdmal.internal.driver.mongodb.client.*;
-import dev.sixik.sdmal.internal.driver.mongodb.client.model.Filters;
-import dev.sixik.sdmal.internal.driver.mongodb.client.model.ReplaceOptions;
-import dev.sixik.sdmal.internal.driver.mongodb.client.model.changestream.ChangeStreamDocument;
-import dev.sixik.sdmal.internal.driver.mongodb.client.model.changestream.OperationType;
+import org.bson.Document;
+import com.mongodb.client.*;
+import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.ReplaceOptions;
+import com.mongodb.client.model.changestream.ChangeStreamDocument;
+import com.mongodb.client.model.changestream.OperationType;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.jetbrains.annotations.ApiStatus;
 

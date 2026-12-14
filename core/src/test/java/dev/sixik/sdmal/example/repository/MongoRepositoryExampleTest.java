@@ -1,7 +1,7 @@
 package dev.sixik.sdmal.example.repository;
 
 import dev.sixik.sdmal.api.repository.Repositories;
-import dev.sixik.sdmal.internal.driver.mongodb.client.MongoClients;
+import com.mongodb.client.MongoClients;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;

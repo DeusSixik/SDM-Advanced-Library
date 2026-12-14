@@ -2,12 +2,12 @@ package dev.sixik.sdmal.core.repository.mongo;
 
 import dev.sixik.sdmal.api.repository.RepositoryCodec;
 import dev.sixik.sdmal.api.repository.RepositoryDefinition;
-import dev.sixik.sdmal.internal.driver.bson.BsonDocument;
-import dev.sixik.sdmal.internal.driver.mongodb.ConnectionString;
-import dev.sixik.sdmal.internal.driver.mongodb.MongoClientSettings;
-import dev.sixik.sdmal.internal.driver.mongodb.client.MongoClients;
-import dev.sixik.sdmal.internal.driver.mongodb.event.CommandListener;
-import dev.sixik.sdmal.internal.driver.mongodb.event.CommandStartedEvent;
+import org.bson.BsonDocument;
+import com.mongodb.ConnectionString;
+import com.mongodb.MongoClientSettings;
+import com.mongodb.client.MongoClients;
+import com.mongodb.event.CommandListener;
+import com.mongodb.event.CommandStartedEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 

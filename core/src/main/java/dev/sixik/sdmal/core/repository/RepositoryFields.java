@@ -1,7 +1,7 @@
 package dev.sixik.sdmal.core.repository;
 
 import dev.sixik.sdmal.api.repository.RepositoryDefinition;
-import dev.sixik.sdmal.internal.driver.gson.*;
+import com.google.gson.*;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -140,7 +140,7 @@ public final class RepositoryFields {
                 throw new IllegalArgumentException("Empty repository JSON value");
             }
             return value;
-        } catch (dev.sixik.sdmal.internal.driver.gson.JsonParseException failure) {
+        } catch (com.google.gson.JsonParseException failure) {
             throw new IllegalArgumentException("Invalid repository JSON value", failure);
         }
     }
