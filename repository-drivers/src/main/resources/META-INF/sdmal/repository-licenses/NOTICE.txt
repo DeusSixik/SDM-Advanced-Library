@@ -5,16 +5,11 @@ Copyright MongoDB, Inc. / MongoDB Java Driver contributors
 License: Apache License 2.0 (Apache-2.0.txt)
 Source: https://github.com/mongodb/mongo-java-driver/tree/r5.6.5
 
-Gson 2.13.2
-Copyright Google Inc. / Gson contributors
-License: Apache License 2.0 (Apache-2.0.txt)
-Source: https://github.com/google/gson/tree/gson-parent-2.13.2
-
 H2 Database Engine 2.5.252
 Copyright H2 Group
 License: Mozilla Public License 2.0 (MPL-2.0.txt), chosen from its dual license
 Corresponding source: https://github.com/h2database/h2database/tree/version-2.5.252
 
-The original upstream library JARs are distributed as separate nested JARs inside
-each loader's mod JAR. No upstream algorithm, package, or bytecode changes are made.
+The libraries are distributed as separate nested JARs inside each loader's mod JAR.
+Fabric Loom adds mod metadata for Fabric Loader. Library packages and bytecode are preserved.
 Dependency versions are declared in repository-drivers/build.gradle in the SDMAL sources.

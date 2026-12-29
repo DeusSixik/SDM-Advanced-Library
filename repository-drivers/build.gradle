@@ -8,5 +8,4 @@ java { toolchain.languageVersion = JavaLanguageVersion.of(17) }
 dependencies {
     api 'org.mongodb:mongodb-driver-sync:5.6.5'
     api 'com.h2database:h2:2.5.252'
-    api 'com.google.code.gson:gson:2.13.2'
 }

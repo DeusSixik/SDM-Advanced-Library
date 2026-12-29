@@ -37,11 +37,15 @@ class RepositoryPatchTest {
      */
     @Test
     void setJson_invalidFragments_rejectsLenientInput() {
-        for (String json : new String[]{"", " ", "NaN", "Infinity", "{a:1}", "[1,]", "1 2", "/*x*/1", "'text'"}) {
+        for (String json : new String[]{"", " ", "NaN", "Infinity", "{a:1}", "[1,]", "1 2", "/*x*/1", "'text'",
+                "TRUE", "truE", "falsE", "nUll", "{\"bad\nkey\":1}", "\"raw\tcontrol\"", "\"\\'\"", "\"\\\n\"",
+                "[".repeat(256) + "0" + "]".repeat(256)}) {
             assertThrows(IllegalArgumentException.class, () -> new RepositoryPatch().setJson("field", json), json);
         }
         assertThrows(IllegalArgumentException.class, () -> new RepositoryPatch().set("field", Double.NaN));
         assertEquals("null", new RepositoryPatch().setJson("field", "null").changes().get("field"));
+        assertEquals("1E+3", new RepositoryPatch().setJson("field", "1E+3").changes().get("field"));
+        assertEquals("\"TRUE\\n\"", new RepositoryPatch().setJson("field", "\"TRUE\\n\"").changes().get("field"));
         assertEquals("null", new RepositoryPatch().set("field", null).changes().get("field"));
     }
 

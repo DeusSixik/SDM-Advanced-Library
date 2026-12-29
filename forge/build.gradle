@@ -102,16 +102,7 @@ if (obfuscated) {
         archiveClassifier = ''
         output = layout.buildDirectory.file("libs/${mod_id}-forge-${project.version}.jar")
     }
-    def remappedJar = tasks.named('renameJar')
-    productionJar = tasks.register('packageJarJar', Jar) {
-        group = 'build'
-        dependsOn remappedJar, repositoryDriversConfiguration
-        archiveFileName = "${mod_id}-forge-${project.version}-jarjar.jar"
-        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-        from({ zipTree(remappedJar.get().outputs.files.singleFile) }) {
-            exclude 'META-INF/MANIFEST.MF'
-        }
-    }
+    productionJar = tasks.named('renameJar')
     tasks.named('assemble') { dependsOn productionJar }
 }
 registerPublishedArtifacts("sdmal-forge-${mc}", productionJar, tasks.named('sourcesJar'))

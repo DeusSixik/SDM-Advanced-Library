@@ -1,10 +1,19 @@
 package dev.sixik.sdmal.core.repository;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.TypeAdapter;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import dev.sixik.sdmal.api.repository.RepositoryDefinition;
-import com.google.gson.*;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.jetbrains.annotations.ApiStatus;
 
+import java.io.IOException;
+import java.io.StringReader;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -16,10 +25,10 @@ import java.util.regex.Pattern;
 @ApiStatus.Internal
 public final class RepositoryFields {
     /**
-     * Strict JSON parser and field-value serializer; explicit nulls remain present.
+     * Field-value serializer that preserves explicit nulls.
      */
-    private static final Gson JSON = new GsonBuilder().serializeNulls().disableHtmlEscaping()
-            .setStrictness(Strictness.STRICT).create();
+    private static final Gson JSON = new GsonBuilder().serializeNulls().disableHtmlEscaping().create();
+    private static final TypeAdapter<JsonElement> JSON_TREE = JSON.getAdapter(JsonElement.class);
 
     /**
      * Portable top-level identifiers accepted by both SQL rows and MongoDB update paths.
@@ -134,14 +143,46 @@ public final class RepositoryFields {
      */
     private static JsonElement parse(String json) {
         Objects.requireNonNull(json, "json");
-        try {
-            JsonElement value = JSON.fromJson(json, JsonElement.class);
-            if (value == null) {
-                throw new IllegalArgumentException("Empty repository JSON value");
+        checkStrictSyntax(json);
+        try (JsonReader reader = new JsonReader(new StringReader(json))) {
+            // Gson.fromJson enables lenient parsing on the reader in older Minecraft versions.
+            JsonElement value = JSON_TREE.read(reader);
+            if (reader.peek() != JsonToken.END_DOCUMENT) {
+                throw new IllegalArgumentException("Trailing data after repository JSON value");
             }
             return value;
-        } catch (com.google.gson.JsonParseException failure) {
+        } catch (IOException | JsonParseException | NumberFormatException failure) {
             throw new IllegalArgumentException("Invalid repository JSON value", failure);
+        }
+    }
+
+    // Minecraft can supply Gson versions that still accept uppercase literals and raw controls.
+    private static void checkStrictSyntax(String json) {
+        boolean inString = false;
+        int depth = 0;
+        for (int i = 0; i < json.length(); i++) {
+            char character = json.charAt(i);
+            if (inString && character == '\\' && i + 1 < json.length()) {
+                char escaped = json.charAt(++i);
+                if (escaped == '\n' || escaped == '\'') {
+                    throw new IllegalArgumentException("Invalid escape in repository JSON string");
+                }
+            } else if (character == '"') {
+                inString = !inString;
+            } else if (inString) {
+                if (character < 0x20) {
+                    throw new IllegalArgumentException("Unescaped control character in repository JSON string");
+                }
+            } else if (character >= 'A' && character <= 'Z'
+                    && !(character == 'E' && i > 0 && json.charAt(i - 1) >= '0' && json.charAt(i - 1) <= '9')) {
+                throw new IllegalArgumentException("Invalid literal in repository JSON value");
+            } else if (character == '[' || character == '{') {
+                if (++depth > 255) {
+                    throw new IllegalArgumentException("Repository JSON nesting exceeds 255 levels");
+                }
+            } else if (character == ']' || character == '}') {
+                depth--;
+            }
         }
     }
 }

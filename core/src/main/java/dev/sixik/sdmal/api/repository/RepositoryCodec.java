@@ -78,7 +78,11 @@ public interface RepositoryCodec<V> {
      */
     static <V> RepositoryCodec<V> gson(TypeToken<V> type) {
         Objects.requireNonNull(type, "type");
-        Gson gson = new GsonBuilder().disableHtmlEscaping().create();
+        GsonBuilder builder = new GsonBuilder().disableHtmlEscaping();
+        //? if <1.19.3 {
+        /*builder.registerTypeAdapterFactory(new dev.sixik.sdmal.core.repository.LegacyRecordAdapterFactory());
+        *///?}
+        Gson gson = builder.create();
         Type valueType = type.getType();
         return new RepositoryCodec<>() {
             /**

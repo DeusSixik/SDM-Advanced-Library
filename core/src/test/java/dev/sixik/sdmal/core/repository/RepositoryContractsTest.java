@@ -1,5 +1,7 @@
 package dev.sixik.sdmal.core.repository;
 
+import com.google.gson.annotations.SerializedName;
+import com.google.gson.reflect.TypeToken;
 import dev.sixik.sdmal.api.repository.*;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
@@ -7,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -70,6 +73,16 @@ class RepositoryContractsTest {
             assertEquals(Map.of("one", new Value("one", 7)), repository.findAll());
         }
     }
+
+    @Test
+    void gsonCodec_genericRecord_resolvesTypesAndSerializedAliases() {
+        var codec = RepositoryCodec.gson(new TypeToken<StoredList<Long>>() {});
+        var value = new StoredList<>(List.of(42L), 1);
+        assertEquals(value, codec.decode(codec.encode(value)));
+        assertEquals(new StoredList<>(List.of(42L), 0), codec.decode("{\"legacy\":[42]}"));
+    }
+
+    private record StoredList<T>(@SerializedName(value = "items", alternate = "legacy") List<T> items, int count) {}
 
     /**
      * Failed reads and writes preserve the previous cache instead of pretending success.
